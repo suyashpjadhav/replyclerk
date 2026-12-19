@@ -79,6 +79,15 @@ class Classification(BaseModel):
     reason: str = ""
 
 
+class RuleResult(BaseModel):
+    """Result produced by the deterministic pre-LLM rules layer."""
+
+    label: Label
+    details: ExtractedDetails = Field(default_factory=ExtractedDetails)
+    rule_name: str
+    needs_detail_extraction: bool
+
+
 class Decision(BaseModel):
     """Deterministic action decision derived from a classification."""
 

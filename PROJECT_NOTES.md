@@ -40,7 +40,7 @@ replyclerk/
 │   ├── config.py               # [Phase 1 - DONE]
 │   ├── schemas.py              # [Phase 1 - DONE]
 │   ├── dataset.py              # [Phase 1 - DONE]
-│   ├── rules.py                # [Pending]
+│   ├── rules.py                # [Phase 2 - DONE]
 │   ├── llm.py                  # [Pending]
 │   ├── fakes.py                # [Pending]
 │   ├── classifier.py           # [Pending]
@@ -50,7 +50,7 @@ replyclerk/
 │   └── eval.py                 # [Pending]
 ├── tests/
 │   ├── test_dataset.py         # [Phase 1 - DONE]
-│   ├── test_rules.py           # [Pending]
+│   ├── test_rules.py           # [Phase 2 - DONE]
 │   ├── test_llm.py             # [Pending]
 │   ├── test_actions.py         # [Pending]
 │   ├── test_classifier.py      # [Pending]
@@ -60,4 +60,6 @@ replyclerk/
     └── results.md              # [Pending]
 ```
 
-**Completed:** Phase 1 (`pyproject.toml`, `.gitattributes`, `.gitignore`, `config.py`, `schemas.py`, `dataset.py`, `tests/test_dataset.py`).
+**Completed:**
+- Phase 1 (`pyproject.toml`, `.gitattributes`, `.gitignore`, `config.py`, `schemas.py`, `dataset.py`, `tests/test_dataset.py`).
+- Phase 2 (`schemas.py` `RuleResult`, `rules.py`, `tests/test_rules.py`). Note: rule hits with `needs_detail_extraction=True` need a details-only LLM call in Phase 3.

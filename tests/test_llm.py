@@ -1,0 +1,255 @@
+"""Offline tests for prompt builders, caching, pacing, and GeminiClient."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from google.genai import errors as genai_errors
+
+from replyclerk.config import Settings
+from replyclerk.llm import (
+    PROMPT_VERSION,
+    REPLY_END_DELIMITER,
+    REPLY_START_DELIMITER,
+    GeminiClient,
+    LLMUnavailableError,
+    build_classification_prompt,
+    build_details_prompt,
+    compute_cache_key,
+)
+from replyclerk.schemas import ExtractedDetails, Label, LLMOutput, ReplyInput
+
+
+def _make_settings(**overrides: Any) -> Settings:
+    defaults: dict[str, Any] = {
+        "gemini_api_key": "test-key",
+        "llm_model": "gemini-primary",
+        "llm_fallback_model": "gemini-fallback",
+        "llm_rpm": 5,
+        "review_threshold": 0.7,
+        "samples": 1,
+    }
+    defaults.update(overrides)
+    return Settings(**defaults)
+
+
+def _valid_output_json(label: str = "interested") -> str:
+    return LLMOutput(
+        intents=[Label(label)],
+        language="en",
+        details=ExtractedDetails(),
+        injection=False,
+        reason="Clear reply.",
+        self_confidence=0.9,
+    ).model_dump_json()
+
+
+class _FakeSDKModels:
+    def __init__(self, handler: Any) -> None:
+        self._handler = handler
+        self.calls: list[dict[str, Any]] = []
+
+    def generate_content(
+        self, *, model: str, contents: str, config: Any
+    ) -> SimpleNamespace:
+        self.calls.append({"model": model, "contents": contents, "config": config})
+        result = self._handler(model, contents, config, len(self.calls))
+        if isinstance(result, Exception):
+            raise result
+        return SimpleNamespace(text=result)
+
+
+class _FakeSDKClient:
+    def __init__(self, handler: Any) -> None:
+        self.models = _FakeSDKModels(handler)
+
+
+class _FakeClock:
+    def __init__(self, start: float = 0.0) -> None:
+        self.now = start
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def test_classification_prompt_delimiters_and_allowed_fields() -> None:
+    reply = ReplyInput(
+        id="r01",
+        sent_date="2026-12-22",
+        context="Candidate asked about a backend role.",
+        sender="founder@acme.example",
+        subject="Re: Backend role",
+        headers={"Auto-Submitted": "no", "X-Custom": "ignored"},
+        body="Happy to chat Thursday!",
+    )
+    prompt = build_classification_prompt(reply)
+    start_idx = prompt.index(REPLY_START_DELIMITER)
+    end_idx = prompt.index(REPLY_END_DELIMITER)
+    assert start_idx < end_idx
+    inside = prompt[start_idx:end_idx]
+    assert "Happy to chat Thursday!" in inside
+    assert "sender_role" not in prompt
+    assert "expected_label" not in prompt
+    assert "acceptable_labels" not in prompt
+
+
+def test_details_prompt_states_fixed_label() -> None:
+    reply = ReplyInput(
+        sender="founder@acme.example",
+        subject="OOO",
+        headers={"Auto-Submitted": "auto-replied"},
+        body="Back on Jan 5.",
+    )
+    prompt = build_details_prompt(reply, Label.AWAITING_REPLY)
+    assert "awaiting_reply" in prompt
+    assert REPLY_START_DELIMITER in prompt
+    assert REPLY_END_DELIMITER in prompt
+    assert "Back on Jan 5." in prompt
+
+
+def test_missing_api_key_raises_only_at_client_creation() -> None:
+    settings = _make_settings(gemini_api_key=None)
+    assert settings.gemini_api_key is None
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        GeminiClient(settings)
+
+
+def test_retry_on_429_then_success(tmp_path: Any) -> None:
+    clock = _FakeClock()
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        if call_num == 1:
+            return genai_errors.APIError(429, {"error": {"message": "rate limited"}})
+        return _valid_output_json("interested")
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    out = client.generate("hello")
+    assert out.intents == [Label.INTERESTED]
+    assert len(sdk.models.calls) == 2
+    assert clock.sleeps == [1.0]
+
+
+def test_invalid_json_is_retried(tmp_path: Any) -> None:
+    clock = _FakeClock()
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        if call_num == 1:
+            return "{not valid json"
+        return _valid_output_json("not_now")
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    out = client.generate("hello")
+    assert out.intents == [Label.NOT_NOW]
+    assert len(sdk.models.calls) == 2
+
+
+def test_fallback_model_used_after_primary_fails_three_times(tmp_path: Any) -> None:
+    clock = _FakeClock()
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        if model == "gemini-primary":
+            return genai_errors.APIError(503, {"error": {"message": "unavailable"}})
+        return _valid_output_json("referral")
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    out = client.generate("hello")
+    assert out.intents == [Label.REFERRAL]
+    assert [c["model"] for c in sdk.models.calls] == [
+        "gemini-primary",
+        "gemini-primary",
+        "gemini-primary",
+        "gemini-fallback",
+    ]
+    assert client.last_model_used == "gemini-fallback"
+
+
+def test_raises_llm_unavailable_when_both_models_fail(tmp_path: Any) -> None:
+    clock = _FakeClock()
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        return json.JSONDecodeError("bad", "", 0)
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    with pytest.raises(LLMUnavailableError):
+        client.generate("hello")
+    assert len(sdk.models.calls) == 6
+
+
+def test_pacing_respects_llm_rpm_with_fake_clock(tmp_path: Any) -> None:
+    clock = _FakeClock(start=100.0)
+    sdk = _FakeSDKClient(lambda m, c, cfg, n: _valid_output_json("interested"))
+    client = GeminiClient(
+        _make_settings(llm_rpm=2),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+
+    client.generate("p1", sample_index=0)
+    client.generate("p2", sample_index=0)
+    assert clock.sleeps == []
+
+    # Third call within the same 60s window must sleep 60.0s before running.
+    client.generate("p3", sample_index=0)
+    assert clock.sleeps == [60.0]
+    assert clock.now == 160.0
+
+
+def test_cache_key_differs_by_sample_index_and_prompt_version(tmp_path: Any) -> None:
+    k0 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 0)
+    k1 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 1)
+    k_other_version = compute_cache_key("same prompt", "gemini-primary", "v2", 0)
+    assert k0 != k1
+    assert k0 != k_other_version
+
+    clock = _FakeClock()
+    sdk = _FakeSDKClient(lambda m, c, cfg, n: _valid_output_json("interested"))
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    client.generate("same prompt", sample_index=0)
+    client.generate("same prompt", sample_index=0)
+    client.generate("same prompt", sample_index=1)
+    # Second call with sample_index=0 hits cache; sample_index=1 misses cache.
+    assert len(sdk.models.calls) == 2

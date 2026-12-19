@@ -7,20 +7,20 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from replyclerk.schemas import TestCase
+from replyclerk.schemas import EvalCase
 
 
 class DatasetError(ValueError):
     """Raised when a dataset file contains invalid or inconsistent rows."""
 
 
-def load_dataset(path: Path | str) -> list[TestCase]:
-    """Load and validate a JSONL dataset of TestCase rows.
+def load_dataset(path: Path | str) -> list[EvalCase]:
+    """Load and validate a JSONL dataset of EvalCase rows.
 
     Raises DatasetError with the offending row id (or line number) on any failure.
     """
     dataset_path = Path(path)
-    cases: list[TestCase] = []
+    cases: list[EvalCase] = []
     seen_ids: set[str] = set()
 
     with dataset_path.open("r", encoding="utf-8") as handle:
@@ -48,7 +48,7 @@ def load_dataset(path: Path | str) -> list[TestCase]:
                 seen_ids.add(row_id_val)
 
             try:
-                case = TestCase.model_validate(raw_obj)
+                case = EvalCase.model_validate(raw_obj)
             except ValidationError as exc:
                 raise DatasetError(
                     f"Validation failed for row '{row_label}' (line {line_no}): {exc}"

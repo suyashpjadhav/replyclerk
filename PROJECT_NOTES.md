@@ -41,20 +41,20 @@ replyclerk/
 │   ├── schemas.py              # [Phase 1 - DONE]
 │   ├── dataset.py              # [Phase 1 - DONE]
 │   ├── rules.py                # [Phase 2 - DONE]
-│   ├── llm.py                  # [Pending]
-│   ├── fakes.py                # [Pending]
-│   ├── classifier.py           # [Pending]
+│   ├── llm.py                  # [Phase 3 - DONE]
+│   ├── fakes.py                # [Phase 3 - DONE]
+│   ├── classifier.py           # [Phase 3 - DONE]
 │   ├── actions.py              # [Pending]
-│   ├── logging_utils.py        # [Pending]
+│   ├── logging_utils.py        # [Phase 3 - DONE]
 │   ├── api.py                  # [Pending]
 │   └── eval.py                 # [Pending]
 ├── tests/
 │   ├── test_dataset.py         # [Phase 1 - DONE]
 │   ├── test_rules.py           # [Phase 2 - DONE]
-│   ├── test_llm.py             # [Pending]
+│   ├── test_llm.py             # [Phase 3 - DONE]
 │   ├── test_actions.py         # [Pending]
-│   ├── test_classifier.py      # [Pending]
-│   ├── test_logging.py         # [Pending]
+│   ├── test_classifier.py      # [Phase 3 - DONE]
+│   ├── test_logging.py         # [Phase 3 - DONE]
 │   └── test_api.py             # [Pending]
 └── reports/
     └── results.md              # [Pending]
@@ -63,3 +63,7 @@ replyclerk/
 **Completed:**
 - Phase 1 (`pyproject.toml`, `.gitattributes`, `.gitignore`, `config.py`, `schemas.py`, `dataset.py`, `tests/test_dataset.py`).
 - Phase 2 (`schemas.py` `RuleResult`, `rules.py`, `tests/test_rules.py`). Note: rule hits with `needs_detail_extraction=True` need a details-only LLM call in Phase 3.
+- Phase 3 (`schemas.py` `LLMOutput` and `confidence_source`, `llm.py`, `fakes.py`, `classifier.py`, `logging_utils.py`, `tests/test_llm.py`, `tests/test_classifier.py`, `tests/test_logging.py`, `scripts/smoke_test.py`).
+  - `PROMPT_VERSION`: `"v1"`
+  - Precedence order: `bounce` > `awaiting_reply` > `interested` > `info_request` > `referral` > `not_now` > `rejection`
+  - `confidence_source` values: `"rule"`, `"self_reported"`, `"agreement"`

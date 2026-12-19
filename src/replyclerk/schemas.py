@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+ConfidenceSource = Literal["rule", "self_reported", "agreement"]
 
 
 class Label(StrEnum):
@@ -39,7 +42,7 @@ class Difficulty(StrEnum):
 class ReplyInput(BaseModel):
     """Input payload representing an incoming reply to classify."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     id: str | None = None
     sent_date: str | None = None
@@ -67,6 +70,17 @@ class ExtractedDetails(BaseModel):
     offered_role: str | None = None
 
 
+class LLMOutput(BaseModel):
+    """Structured output returned by the LLM before Python post-processing."""
+
+    intents: list[Label] = Field(min_length=1)
+    language: str
+    details: ExtractedDetails = Field(default_factory=ExtractedDetails)
+    injection: bool = False
+    reason: str = ""
+    self_confidence: float = Field(ge=0.0, le=1.0)
+
+
 class Classification(BaseModel):
     """Result of classifying a reply and extracting its details."""
 
@@ -75,6 +89,7 @@ class Classification(BaseModel):
     language: str
     details: ExtractedDetails = Field(default_factory=ExtractedDetails)
     confidence: float = Field(ge=0.0, le=1.0)
+    confidence_source: ConfidenceSource
     injection: bool = False
     reason: str = ""
 
@@ -103,10 +118,10 @@ class SortResponse(BaseModel):
     decision: Decision
 
 
-class TestCase(BaseModel):
+class EvalCase(BaseModel):
     """Schema for a single row in test_replies.jsonl."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     id: str
     sent_date: str
@@ -124,7 +139,7 @@ class TestCase(BaseModel):
     note: str = ""
 
     @model_validator(mode="after")
-    def _validate_expected_in_acceptable(self) -> TestCase:
+    def _validate_expected_in_acceptable(self) -> EvalCase:
         if self.expected_label not in self.acceptable_labels:
             raise ValueError(
                 f"expected_label '{self.expected_label}' must be in acceptable_labels"

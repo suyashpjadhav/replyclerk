@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from replyclerk.dataset import DatasetError, load_dataset
+from replyclerk.schemas import ReplyInput
 
 
 def _base_row(**overrides: Any) -> dict[str, Any]:
@@ -79,3 +81,18 @@ def test_rejects_duplicate_id(tmp_path: Path) -> None:
     )
     with pytest.raises(DatasetError, match="dup_row_1"):
         load_dataset(bad_file)
+
+
+def test_reply_input_accepts_sender_and_from_and_forbids_extra() -> None:
+    by_name = ReplyInput(sender="mailer-daemon@example.com", body="550 User unknown")
+    assert by_name.sender == "mailer-daemon@example.com"
+
+    by_alias = ReplyInput.model_validate(
+        {"from": "founder@example.com", "body": "Let's talk."}
+    )
+    assert by_alias.sender == "founder@example.com"
+
+    with pytest.raises(ValidationError):
+        ReplyInput.model_validate(
+            {"sender": "founder@example.com", "body": "Hi", "unknown_field": 123}
+        )

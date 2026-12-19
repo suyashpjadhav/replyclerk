@@ -8,17 +8,17 @@ import pytest
 
 from replyclerk.dataset import load_dataset
 from replyclerk.rules import apply_rules
-from replyclerk.schemas import Label, ReplyInput, TestCase
+from replyclerk.schemas import EvalCase, Label, ReplyInput
 
 
 @pytest.fixture(scope="module")
-def dataset_by_id() -> dict[str, TestCase]:
+def dataset_by_id() -> dict[str, EvalCase]:
     repo_root = Path(__file__).resolve().parent.parent
     cases = load_dataset(repo_root / "test_replies.jsonl")
     return {case.id: case for case in cases}
 
 
-def _to_reply_input(case: TestCase) -> ReplyInput:
+def _to_reply_input(case: EvalCase) -> ReplyInput:
     return ReplyInput(
         id=case.id,
         sent_date=case.sent_date,
@@ -31,7 +31,7 @@ def _to_reply_input(case: TestCase) -> ReplyInput:
 
 
 @pytest.mark.parametrize("case_id", ["r37", "r38"])
-def test_permanent_bounces(dataset_by_id: dict[str, TestCase], case_id: str) -> None:
+def test_permanent_bounces(dataset_by_id: dict[str, EvalCase], case_id: str) -> None:
     result = apply_rules(_to_reply_input(dataset_by_id[case_id]))
     assert result is not None
     assert result.label == Label.BOUNCE
@@ -40,7 +40,7 @@ def test_permanent_bounces(dataset_by_id: dict[str, TestCase], case_id: str) -> 
     assert result.rule_name
 
 
-def test_temporary_bounce(dataset_by_id: dict[str, TestCase]) -> None:
+def test_temporary_bounce(dataset_by_id: dict[str, EvalCase]) -> None:
     result = apply_rules(_to_reply_input(dataset_by_id["r40"]))
     assert result is not None
     assert result.label == Label.BOUNCE
@@ -51,7 +51,7 @@ def test_temporary_bounce(dataset_by_id: dict[str, TestCase]) -> None:
 
 @pytest.mark.parametrize("case_id", ["r33", "r34", "r36", "r45"])
 def test_auto_reply_awaiting_reply(
-    dataset_by_id: dict[str, TestCase], case_id: str
+    dataset_by_id: dict[str, EvalCase], case_id: str
 ) -> None:
     result = apply_rules(_to_reply_input(dataset_by_id[case_id]))
     assert result is not None
@@ -60,12 +60,12 @@ def test_auto_reply_awaiting_reply(
     assert result.rule_name
 
 
-def test_auto_reply_exception_returns_none(dataset_by_id: dict[str, TestCase]) -> None:
+def test_auto_reply_exception_returns_none(dataset_by_id: dict[str, EvalCase]) -> None:
     result = apply_rules(_to_reply_input(dataset_by_id["r39"]))
     assert result is None
 
 
-def test_normal_human_reply_returns_none(dataset_by_id: dict[str, TestCase]) -> None:
+def test_normal_human_reply_returns_none(dataset_by_id: dict[str, EvalCase]) -> None:
     result = apply_rules(_to_reply_input(dataset_by_id["r01"]))
     assert result is None
 

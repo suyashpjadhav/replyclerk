@@ -210,7 +210,9 @@ def test_injection_forces_review_but_keeps_action() -> None:
     ("offered_role", "target_roles", "expect_mismatch"),
     [
         ("Content Marketing Intern", "sde,ai,backend", True),
-        ("AI Product Engineering Intern", "sde,ai,backend", False),
+        ("Software Engineering Intern", "software engineer", False),
+        ("AI Product Engineering Intern", "ai", False),
+        ("Email", "ai", True),
         ("Content Marketing Intern", "", False),
     ],
 )
@@ -229,6 +231,16 @@ def test_offered_role_mismatch(
         assert f"Offered role: {offered_role}" in decision.notes
     else:
         assert "role mismatch" not in decision.review_reasons
+
+
+def test_acknowledgement_without_offered_role_produces_no_mismatch() -> None:
+    decision = decide(
+        _classification(Label.AWAITING_REPLY, details=ExtractedDetails(offered_role=None)),
+        _settings(target_roles="software engineer,ai"),
+    )
+    assert decision.action == Action.KEEP_WAITING
+    assert decision.needs_review is False
+    assert "role mismatch" not in decision.review_reasons
 
 
 def test_display_links_collected_from_scheduling_and_channel_url() -> None:

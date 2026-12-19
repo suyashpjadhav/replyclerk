@@ -67,16 +67,22 @@ replyclerk/
 - Phase 1 (`pyproject.toml`, `.gitattributes`, `.gitignore`, `config.py`, `schemas.py`, `dataset.py`, `tests/test_dataset.py`).
 - Phase 2 (`schemas.py` `RuleResult`, `rules.py`, `tests/test_rules.py`). Note: rule hits with `needs_detail_extraction=True` need a details-only LLM call in Phase 3.
 - Phase 3 (`schemas.py` `LLMOutput` and `confidence_source`, `llm.py`, `fakes.py`, `classifier.py`, `logging_utils.py`, `tests/test_llm.py`, `tests/test_classifier.py`, `tests/test_logging.py`, `scripts/smoke_test.py`).
-  - `PROMPT_VERSION`: `"v1"`
+  - `PROMPT_VERSION`: `"v2"` (reference date outside untrusted delimiters; relative date/time format rules & Pydantic validators; short `requested_items`, person-only `referral_name`, different-role-only `offered_role`; `temperature` included in cache key)
   - Precedence order: `bounce` > `awaiting_reply` > `interested` > `info_request` > `referral` > `not_now` > `rejection`
   - `confidence_source` values: `"rule"`, `"self_reported"`, `"agreement"`
 - Phase 4 (`schemas.py` `Action` and extended `Decision`, `config.py` and `.env.example` `TARGET_ROLES`, `actions.py`, `pipeline.py`, `tests/test_actions.py`, `tests/test_pipeline.py`).
   - `Action` values: `notify_user_now`, `ask_user_for_items`, `draft_referral_for_approval`, `show_application_link`, `expect_new_contact`, `suggest_reminder`, `close_thread`, `keep_waiting`, `try_backup_contact`, `block_contact`, `route_to_user`
   - Override order in `decide()`: `do_not_contact` (`block_contact`) -> non-English `language` (`route_to_user`, `needs_review=True`, `"unsupported language"`) -> normal `primary_label` mapping
   - Flag order in `decide()` (adds to `Decision` without removing `action`): `confidence < REVIEW_THRESHOLD` (`"low confidence"`) -> `injection` (`"reply contains instructions aimed at an AI"`) -> `offered_role` mismatch against `TARGET_ROLES` (`"role mismatch"`, note `"Offered role: <offered_role>"`)
-  - `TARGET_ROLES`: comma-separated role keywords in `config.py` / `.env.example` (empty skips the role check)
+  - `TARGET_ROLES`: comma-separated role keywords in `config.py` / `.env.example` (empty skips the role check; matches when every word in a keyword is a case-insensitive prefix of some word in `offered_role`)
   - `pipeline.sort_reply(reply, client, settings) -> SortResponse`: runs `classify()` then `decide()`
 - Phase 5 (`eval.py`, `tests/test_eval.py`, `.gitignore` for `reports/fake/` and `reports/partial/`).
   - Command: `python -m replyclerk.eval`
   - Options: `--fake` (uses `FakeLLM`, writes only to `reports/fake/`, labeled `"FAKE RUN - numbers are not meaningful"`), `--samples N` (overrides `SAMPLES`), `--ids r01,r30` (runs only selected IDs, writes to `reports/partial/`).
-  - Output files: full real runs write `reports/results.md` (committed), `reports/results.json` (gitignored), and append one summary row to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.
+  - Output files: full real runs write `reports/results.md` (committed), `reports/results.json` (gitignored, includes per-row `records` without bodies), and append one summary row to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.
+
+## README notes
+
+Known limitations (v2). Free-text fields are matched by wording, so some correct extractions count as errors. Of the 4 requested_items mismatches, 3 express the same request in different words, and one (r14) captured the format of the request but not its subject. One relative return date ("after the 28th", r35) was not extracted. One test label (r11) uses a 5-word item, longer than the prompt's 1-4 word rule. These were left as they are rather than tuned on the development set.
+
+v1 -> v2 changes: added the reference date (outside the untrusted delimiters), date and time formats with validators, short requested_items, person-only referral_name, different-role-only offered_role, prefix-based role matching, and temperature in the cache key. Results: strict accuracy 98% -> 100%; follow_up_date 0/5 -> 5/5; return_date 0/3 -> 2/3; proposed_times 4/6 -> 6/6; referral_name 4/5 -> 5/5; requested_items 5/9 -> 5/9; reviews 5 (1 false alarm) -> 4 (all justified).

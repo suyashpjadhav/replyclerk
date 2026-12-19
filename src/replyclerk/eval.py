@@ -6,8 +6,8 @@ import argparse
 import json
 import sys
 import time
-from collections.abc import Sequence
-from datetime import UTC, datetime
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +159,22 @@ class IncorrectRowSummary(BaseModel):
     error: str | None = None
 
 
+class RowRecordSummary(BaseModel):
+    """Per-row evaluation record stored in results.json without any email body."""
+
+    id: str
+    expected: Label
+    acceptable: list[Label]
+    predicted: str
+    intents: list[Label]
+    confidence: float | None
+    confidence_source: ConfidenceSource | None
+    needs_review: bool
+    review_reasons: list[str]
+    details: ExtractedDetails | None
+    error: str | None = None
+
+
 class EvalReport(BaseModel):
     """Complete evaluation report data."""
 
@@ -188,6 +204,7 @@ class EvalReport(BaseModel):
     decision_sources: DecisionSourceCounts
     incorrect_rows: list[IncorrectRowSummary]
     errors: list[IncorrectRowSummary]
+    records: list[RowRecordSummary]
 
 
 def compute_accuracy(records: Sequence[EvalRecord]) -> tuple[float, float]:
@@ -465,7 +482,7 @@ def compute_confidence_stats(
 def _compute_breakdown(
     records: Sequence[EvalRecord],
     keys: Sequence[str],
-    extractor: Any,
+    extractor: Callable[[EvalRecord], str],
 ) -> list[BreakdownRow]:
     rows: list[BreakdownRow] = []
     for key in keys:
@@ -486,6 +503,14 @@ def _compute_breakdown(
     return rows
 
 
+def _sender_role_key(record: EvalRecord) -> str:
+    return record.case.sender_role.value
+
+
+def _difficulty_key(record: EvalRecord) -> str:
+    return record.case.difficulty.value
+
+
 def compute_breakdowns(
     records: Sequence[EvalRecord],
 ) -> tuple[list[BreakdownRow], list[BreakdownRow], DecisionSourceCounts]:
@@ -493,12 +518,12 @@ def compute_breakdowns(
     by_role = _compute_breakdown(
         records,
         [role.value for role in SenderRole],
-        lambda r: r.case.sender_role.value,
+        _sender_role_key,
     )
     by_diff = _compute_breakdown(
         records,
         [diff.value for diff in Difficulty],
-        lambda r: r.case.difficulty.value,
+        _difficulty_key,
     )
     rules_count = sum(
         1
@@ -557,6 +582,45 @@ def build_incorrect_rows(records: Sequence[EvalRecord]) -> list[IncorrectRowSumm
     return summaries
 
 
+def build_row_records(records: Sequence[EvalRecord]) -> list[RowRecordSummary]:
+    """Build per-row evaluation summaries for results.json without email bodies."""
+    summaries: list[RowRecordSummary] = []
+    for r in records:
+        if r.response is None:
+            summaries.append(
+                RowRecordSummary(
+                    id=r.case.id,
+                    expected=r.case.expected_label,
+                    acceptable=r.case.acceptable_labels,
+                    predicted="ERROR",
+                    intents=[],
+                    confidence=None,
+                    confidence_source=None,
+                    needs_review=False,
+                    review_reasons=[],
+                    details=None,
+                    error=r.error,
+                )
+            )
+        else:
+            summaries.append(
+                RowRecordSummary(
+                    id=r.case.id,
+                    expected=r.case.expected_label,
+                    acceptable=r.case.acceptable_labels,
+                    predicted=r.response.classification.primary_label.value,
+                    intents=r.response.classification.intents,
+                    confidence=r.response.classification.confidence,
+                    confidence_source=r.response.classification.confidence_source,
+                    needs_review=r.response.decision.needs_review,
+                    review_reasons=r.response.decision.review_reasons,
+                    details=r.response.classification.details,
+                    error=None,
+                )
+            )
+    return summaries
+
+
 def build_eval_report(
     records: Sequence[EvalRecord],
     settings: Settings,
@@ -579,6 +643,7 @@ def build_eval_report(
     by_role, by_diff, decision_sources = compute_breakdowns(records)
     incorrect_rows = build_incorrect_rows(records)
     errors = [row for row in incorrect_rows if row.error is not None]
+    row_records = build_row_records(records)
 
     interested_metrics = per_label[Label.INTERESTED]
 
@@ -609,6 +674,7 @@ def build_eval_report(
         decision_sources=decision_sources,
         incorrect_rows=incorrect_rows,
         errors=errors,
+        records=row_records,
     )
 
 
@@ -887,7 +953,7 @@ def write_reports(report: EvalReport, reports_dir: Path) -> tuple[Path, Path]:
 def _case_to_reply_input(case: EvalCase) -> ReplyInput:
     return ReplyInput(
         id=case.id,
-        sent_date=case.sent_date,
+        sent_date=date.fromisoformat(case.sent_date),
         context=case.context,
         sender=case.sender,
         subject=case.subject,

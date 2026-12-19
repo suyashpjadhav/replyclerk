@@ -14,11 +14,18 @@ def _parse_target_roles(target_roles: str) -> list[str]:
 
 
 def _role_matches(offered_role: str, keywords: list[str]) -> bool:
-    """Return True if any keyword matches offered_role as a case-insensitive whole word."""
-    return any(
-        re.search(rf"\b{re.escape(keyword)}\b", offered_role, re.IGNORECASE) is not None
-        for keyword in keywords
-    )
+    """Return True if every word in some keyword is a prefix of a word in offered_role."""
+    offered_words = re.findall(r"[a-z0-9]+", offered_role.lower())
+    if not offered_words:
+        return False
+    for keyword in keywords:
+        kw_words = re.findall(r"[a-z0-9]+", keyword.lower())
+        if kw_words and all(
+            any(offered_word.startswith(kw_word) for offered_word in offered_words)
+            for kw_word in kw_words
+        ):
+            return True
+    return False
 
 
 def _collect_display_links(details: ExtractedDetails) -> list[str]:

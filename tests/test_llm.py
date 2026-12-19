@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
@@ -95,21 +96,40 @@ def test_classification_prompt_delimiters_and_allowed_fields() -> None:
     end_idx = prompt.index(REPLY_END_DELIMITER)
     assert start_idx < end_idx
     inside = prompt[start_idx:end_idx]
+    outside = prompt[:start_idx]
+    assert "Reference date: the original email was sent on 2026-12-22." in outside
+    assert "Reference date:" not in inside
     assert "Happy to chat Thursday!" in inside
     assert "sender_role" not in prompt
     assert "expected_label" not in prompt
     assert "acceptable_labels" not in prompt
+    assert PROMPT_VERSION == "v2"
+
+
+def test_prompt_defaults_reference_date_to_today_when_sent_date_missing() -> None:
+    reply = ReplyInput(
+        sender="founder@acme.example",
+        subject="Re: Intern",
+        body="Let's talk.",
+    )
+    prompt = build_classification_prompt(reply)
+    start_idx = prompt.index(REPLY_START_DELIMITER)
+    outside = prompt[:start_idx]
+    assert f"sent on {date.today().isoformat()}" in outside
 
 
 def test_details_prompt_states_fixed_label() -> None:
     reply = ReplyInput(
+        sent_date=date(2026, 12, 22),
         sender="founder@acme.example",
         subject="OOO",
         headers={"Auto-Submitted": "auto-replied"},
         body="Back on Jan 5.",
     )
     prompt = build_details_prompt(reply, Label.AWAITING_REPLY)
+    start_idx = prompt.index(REPLY_START_DELIMITER)
     assert "awaiting_reply" in prompt
+    assert "2026-12-22" in prompt[:start_idx]
     assert REPLY_START_DELIMITER in prompt
     assert REPLY_END_DELIMITER in prompt
     assert "Back on Jan 5." in prompt
@@ -211,9 +231,15 @@ def test_raises_llm_unavailable_when_both_models_fail(tmp_path: Any) -> None:
     assert len(sdk.models.calls) == 6
 
 
+def _always_interested(
+    model: str, contents: str, config: Any, call_num: int
+) -> str:
+    return _valid_output_json("interested")
+
+
 def test_pacing_respects_llm_rpm_with_fake_clock(tmp_path: Any) -> None:
     clock = _FakeClock(start=100.0)
-    sdk = _FakeSDKClient(lambda m, c, cfg, n: _valid_output_json("interested"))
+    sdk = _FakeSDKClient(_always_interested)
     client = GeminiClient(
         _make_settings(llm_rpm=2),
         cache_dir=tmp_path,
@@ -232,15 +258,19 @@ def test_pacing_respects_llm_rpm_with_fake_clock(tmp_path: Any) -> None:
     assert clock.now == 160.0
 
 
-def test_cache_key_differs_by_sample_index_and_prompt_version(tmp_path: Any) -> None:
-    k0 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 0)
-    k1 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 1)
-    k_other_version = compute_cache_key("same prompt", "gemini-primary", "v2", 0)
+def test_cache_key_differs_by_sample_index_prompt_version_and_temperature(
+    tmp_path: Any,
+) -> None:
+    k0 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 0, 0.0)
+    k1 = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 1, 0.0)
+    k_other_version = compute_cache_key("same prompt", "gemini-primary", "v1", 0, 0.0)
+    k_temp = compute_cache_key("same prompt", "gemini-primary", PROMPT_VERSION, 0, 0.7)
     assert k0 != k1
     assert k0 != k_other_version
+    assert k0 != k_temp
 
     clock = _FakeClock()
-    sdk = _FakeSDKClient(lambda m, c, cfg, n: _valid_output_json("interested"))
+    sdk = _FakeSDKClient(_always_interested)
     client = GeminiClient(
         _make_settings(),
         cache_dir=tmp_path,
@@ -248,8 +278,64 @@ def test_cache_key_differs_by_sample_index_and_prompt_version(tmp_path: Any) -> 
         sleep_fn=clock.sleep,
         sdk_client=sdk,
     )
-    client.generate("same prompt", sample_index=0)
-    client.generate("same prompt", sample_index=0)
-    client.generate("same prompt", sample_index=1)
-    # Second call with sample_index=0 hits cache; sample_index=1 misses cache.
+    client.generate("same prompt", sample_index=0, temperature=0.0)
+    client.generate("same prompt", sample_index=0, temperature=0.0)
+    client.generate("same prompt", sample_index=1, temperature=0.0)
+    client.generate("same prompt", sample_index=0, temperature=0.7)
+    # Call 2 hits cache; sample_index=1 and temperature=0.7 miss cache.
+    assert len(sdk.models.calls) == 3
+
+
+def test_invalid_date_detail_format_is_retried(tmp_path: Any) -> None:
+    clock = _FakeClock()
+    bad_json = json.dumps(
+        {
+            "intents": ["awaiting_reply"],
+            "language": "en",
+            "details": {"return_date": "28th"},
+            "injection": False,
+            "reason": "OOO",
+            "self_confidence": 0.9,
+        }
+    )
+    good_json = json.dumps(
+        {
+            "intents": ["awaiting_reply"],
+            "language": "en",
+            "details": {"return_date": "2026-12-28"},
+            "injection": False,
+            "reason": "OOO",
+            "self_confidence": 0.9,
+        }
+    )
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        return bad_json if call_num == 1 else good_json
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    out = client.generate("ooo prompt")
+    assert out.details.return_date == "2026-12-28"
     assert len(sdk.models.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [
+        ("follow_up_date", "March 2027"),
+        ("return_date", "2027-01"),
+        ("proposed_times", ["2027-01-06 11:00 AM IST"]),
+        ("proposed_times", ["01/06/2027"]),
+    ],
+)
+def test_extracted_details_rejects_invalid_date_and_time_formats(
+    field: str, bad_value: Any
+) -> None:
+    with pytest.raises(ValueError):
+        ExtractedDetails.model_validate({field: bad_value})

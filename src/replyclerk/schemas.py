@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
+from datetime import date
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ConfidenceSource = Literal["rule", "self_reported", "agreement"]
 
@@ -61,7 +63,7 @@ class ReplyInput(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     id: str | None = None
-    sent_date: str | None = None
+    sent_date: date | None = None
     context: str = ""
     sender: str = Field(default="", alias="from")
     subject: str = ""
@@ -84,6 +86,49 @@ class ExtractedDetails(BaseModel):
     permanent: bool | None = None
     do_not_contact: bool | None = None
     offered_role: str | None = None
+
+    @field_validator("follow_up_date")
+    @classmethod
+    def _validate_follow_up_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"\d{4}-\d{2}(?:-\d{2})?", value):
+            raise ValueError("follow_up_date must be YYYY-MM or YYYY-MM-DD")
+        iso_check = value if len(value) == 10 else f"{value}-01"
+        date.fromisoformat(iso_check)
+        return value
+
+    @field_validator("return_date")
+    @classmethod
+    def _validate_return_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("return_date must be YYYY-MM-DD")
+        date.fromisoformat(value)
+        return value
+
+    @field_validator("proposed_times")
+    @classmethod
+    def _validate_proposed_times(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        for item in value:
+            if re.match(r"^\d{4}-\d{2}-\d{2}", item):
+                if not re.fullmatch(
+                    r"\d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d [A-Za-z0-9_/+:-]+)?",
+                    item,
+                ):
+                    raise ValueError(
+                        "proposed_times with a calendar date must be 'YYYY-MM-DD' or "
+                        "'YYYY-MM-DD HH:MM TZ' (24-hour)"
+                    )
+                date.fromisoformat(item[:10])
+            elif re.search(r"\b\d{4}/\d{2}/\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b", item):
+                raise ValueError(
+                    "proposed_times with a calendar date must use ISO format 'YYYY-MM-DD'"
+                )
+        return value
 
 
 class LLMOutput(BaseModel):

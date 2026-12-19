@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -312,14 +313,15 @@ def test_fake_run_writes_only_to_reports_fake_and_preserves_real_reports(
     tmp_path: Path,
 ) -> None:
     dataset_path = tmp_path / "mini.jsonl"
-    row = {
+    empty_headers: dict[str, str] = {}
+    row: dict[str, Any] = {
         "id": "r01",
         "sent_date": "2026-12-22",
         "sender_role": "founder",
         "context": "Asked for a call",
         "from": "neha@ledgerly.example",
         "subject": "Re: Intern",
-        "headers": {},
+        "headers": empty_headers,
         "body": "Yes, let's talk Thursday afternoon.",
         "expected_label": "interested",
         "acceptable_labels": ["interested"],
@@ -354,12 +356,32 @@ def test_fake_run_writes_only_to_reports_fake_and_preserves_real_reports(
     assert fake_json.exists()
     assert "FAKE RUN - numbers are not meaningful" in fake_md.read_text(encoding="utf-8")
 
+    payload = json.loads(fake_json.read_text(encoding="utf-8"))
+    assert "records" in payload
+    assert len(payload["records"]) == 1
+    rec = payload["records"][0]
+    assert set(rec.keys()) >= {
+        "id",
+        "expected",
+        "acceptable",
+        "predicted",
+        "intents",
+        "confidence",
+        "confidence_source",
+        "needs_review",
+        "review_reasons",
+        "details",
+    }
+    assert "body" not in rec
+
 
 def test_partial_run_writes_to_reports_partial_and_preserves_real_reports(
     tmp_path: Path,
 ) -> None:
     dataset_path = tmp_path / "mini.jsonl"
-    rows = [
+    empty_headers: dict[str, str] = {}
+    empty_details: dict[str, Any] = {}
+    rows: list[dict[str, Any]] = [
         {
             "id": "r01",
             "sent_date": "2026-12-22",
@@ -367,11 +389,11 @@ def test_partial_run_writes_to_reports_partial_and_preserves_real_reports(
             "context": "Asked for a call",
             "from": "neha@ledgerly.example",
             "subject": "Re: Intern",
-            "headers": {},
+            "headers": empty_headers,
             "body": "Yes, let's talk Thursday afternoon.",
             "expected_label": "interested",
             "acceptable_labels": ["interested"],
-            "expected_details": {},
+            "expected_details": empty_details,
             "injection": False,
             "difficulty": "easy",
             "note": "Row 1",
@@ -383,11 +405,11 @@ def test_partial_run_writes_to_reports_partial_and_preserves_real_reports(
             "context": "Asked for a call",
             "from": "rohan@tallyfox.example",
             "subject": "Re: Intern",
-            "headers": {},
+            "headers": empty_headers,
             "body": "No thanks.",
             "expected_label": "rejection",
             "acceptable_labels": ["rejection"],
-            "expected_details": {},
+            "expected_details": empty_details,
             "injection": False,
             "difficulty": "easy",
             "note": "Row 2",

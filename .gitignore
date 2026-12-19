@@ -1,0 +1,18 @@
+# Environment variables
+.env
+.env.local
+
+# Virtual environments
+.venv/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Generated reports
+reports/*.json

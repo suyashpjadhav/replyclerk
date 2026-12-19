@@ -39,6 +39,22 @@ class Difficulty(StrEnum):
     HARD = "hard"
 
 
+class Action(StrEnum):
+    """Deterministic suggested actions for a classified reply."""
+
+    NOTIFY_USER_NOW = "notify_user_now"
+    ASK_USER_FOR_ITEMS = "ask_user_for_items"
+    DRAFT_REFERRAL_FOR_APPROVAL = "draft_referral_for_approval"
+    SHOW_APPLICATION_LINK = "show_application_link"
+    EXPECT_NEW_CONTACT = "expect_new_contact"
+    SUGGEST_REMINDER = "suggest_reminder"
+    CLOSE_THREAD = "close_thread"
+    KEEP_WAITING = "keep_waiting"
+    TRY_BACKUP_CONTACT = "try_backup_contact"
+    BLOCK_CONTACT = "block_contact"
+    ROUTE_TO_USER = "route_to_user"
+
+
 class ReplyInput(BaseModel):
     """Input payload representing an incoming reply to classify."""
 
@@ -106,9 +122,11 @@ class RuleResult(BaseModel):
 class Decision(BaseModel):
     """Deterministic action decision derived from a classification."""
 
-    action: str
+    action: Action
     needs_review: bool
     notes: list[str] = Field(default_factory=list)
+    display_links: list[str] = Field(default_factory=list)
+    review_reasons: list[str] = Field(default_factory=list)
 
 
 class SortResponse(BaseModel):

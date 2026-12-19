@@ -20,6 +20,7 @@ class Settings(BaseModel):
     llm_rpm: int = Field(default=5, ge=1)
     review_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     samples: int = Field(default=1, ge=1)
+    target_roles: str = ""
 
 
 def load_settings(env_file: Path | str | None = None) -> Settings:
@@ -36,4 +37,5 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         llm_rpm=int(os.getenv("LLM_RPM", "5")),
         review_threshold=float(os.getenv("REVIEW_THRESHOLD", "0.7")),
         samples=int(os.getenv("SAMPLES", "1")),
+        target_roles=os.getenv("TARGET_ROLES", ""),
     )

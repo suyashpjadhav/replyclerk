@@ -44,7 +44,8 @@ replyclerk/
 │   ├── llm.py                  # [Phase 3 - DONE]
 │   ├── fakes.py                # [Phase 3 - DONE]
 │   ├── classifier.py           # [Phase 3 - DONE]
-│   ├── actions.py              # [Pending]
+│   ├── actions.py              # [Phase 4 - DONE]
+│   ├── pipeline.py             # [Phase 4 - DONE]
 │   ├── logging_utils.py        # [Phase 3 - DONE]
 │   ├── api.py                  # [Pending]
 │   └── eval.py                 # [Pending]
@@ -52,7 +53,8 @@ replyclerk/
 │   ├── test_dataset.py         # [Phase 1 - DONE]
 │   ├── test_rules.py           # [Phase 2 - DONE]
 │   ├── test_llm.py             # [Phase 3 - DONE]
-│   ├── test_actions.py         # [Pending]
+│   ├── test_actions.py         # [Phase 4 - DONE]
+│   ├── test_pipeline.py        # [Phase 4 - DONE]
 │   ├── test_classifier.py      # [Phase 3 - DONE]
 │   ├── test_logging.py         # [Phase 3 - DONE]
 │   └── test_api.py             # [Pending]
@@ -67,3 +69,9 @@ replyclerk/
   - `PROMPT_VERSION`: `"v1"`
   - Precedence order: `bounce` > `awaiting_reply` > `interested` > `info_request` > `referral` > `not_now` > `rejection`
   - `confidence_source` values: `"rule"`, `"self_reported"`, `"agreement"`
+- Phase 4 (`schemas.py` `Action` and extended `Decision`, `config.py` and `.env.example` `TARGET_ROLES`, `actions.py`, `pipeline.py`, `tests/test_actions.py`, `tests/test_pipeline.py`).
+  - `Action` values: `notify_user_now`, `ask_user_for_items`, `draft_referral_for_approval`, `show_application_link`, `expect_new_contact`, `suggest_reminder`, `close_thread`, `keep_waiting`, `try_backup_contact`, `block_contact`, `route_to_user`
+  - Override order in `decide()`: `do_not_contact` (`block_contact`) -> non-English `language` (`route_to_user`, `needs_review=True`, `"unsupported language"`) -> normal `primary_label` mapping
+  - Flag order in `decide()` (adds to `Decision` without removing `action`): `confidence < REVIEW_THRESHOLD` (`"low confidence"`) -> `injection` (`"reply contains instructions aimed at an AI"`) -> `offered_role` mismatch against `TARGET_ROLES` (`"role mismatch"`, note `"Offered role: <offered_role>"`)
+  - `TARGET_ROLES`: comma-separated role keywords in `config.py` / `.env.example` (empty skips the role check)
+  - `pipeline.sort_reply(reply, client, settings) -> SortResponse`: runs `classify()` then `decide()`

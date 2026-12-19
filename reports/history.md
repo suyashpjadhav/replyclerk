@@ -1,0 +1,5 @@
+# Evaluation History
+
+| Date | PROMPT_VERSION | Model | SAMPLES | Strict Accuracy | Lenient Accuracy | Interested Recall | Review Rate |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-19 20:22:29 UTC | `v1` | `gemini-3.5-flash-lite` | 1 | 98.0% | 100.0% | 88.9% | 10.0% |

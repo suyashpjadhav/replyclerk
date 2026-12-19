@@ -48,7 +48,7 @@ replyclerk/
 │   ├── pipeline.py             # [Phase 4 - DONE]
 │   ├── logging_utils.py        # [Phase 3 - DONE]
 │   ├── api.py                  # [Pending]
-│   └── eval.py                 # [Pending]
+│   └── eval.py                 # [Phase 5 - DONE]
 ├── tests/
 │   ├── test_dataset.py         # [Phase 1 - DONE]
 │   ├── test_rules.py           # [Phase 2 - DONE]
@@ -57,6 +57,7 @@ replyclerk/
 │   ├── test_pipeline.py        # [Phase 4 - DONE]
 │   ├── test_classifier.py      # [Phase 3 - DONE]
 │   ├── test_logging.py         # [Phase 3 - DONE]
+│   ├── test_eval.py            # [Phase 5 - DONE]
 │   └── test_api.py             # [Pending]
 └── reports/
     └── results.md              # [Pending]
@@ -75,3 +76,7 @@ replyclerk/
   - Flag order in `decide()` (adds to `Decision` without removing `action`): `confidence < REVIEW_THRESHOLD` (`"low confidence"`) -> `injection` (`"reply contains instructions aimed at an AI"`) -> `offered_role` mismatch against `TARGET_ROLES` (`"role mismatch"`, note `"Offered role: <offered_role>"`)
   - `TARGET_ROLES`: comma-separated role keywords in `config.py` / `.env.example` (empty skips the role check)
   - `pipeline.sort_reply(reply, client, settings) -> SortResponse`: runs `classify()` then `decide()`
+- Phase 5 (`eval.py`, `tests/test_eval.py`, `.gitignore` for `reports/fake/` and `reports/partial/`).
+  - Command: `python -m replyclerk.eval`
+  - Options: `--fake` (uses `FakeLLM`, writes only to `reports/fake/`, labeled `"FAKE RUN - numbers are not meaningful"`), `--samples N` (overrides `SAMPLES`), `--ids r01,r30` (runs only selected IDs, writes to `reports/partial/`).
+  - Output files: full real runs write `reports/results.md` (committed), `reports/results.json` (gitignored), and append one summary row to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.

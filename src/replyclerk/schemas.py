@@ -1,0 +1,123 @@
+"""Pydantic v2 schemas for reply classification, decisions, and test cases."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class Label(StrEnum):
+    """The seven reply classification labels."""
+
+    INTERESTED = "interested"
+    INFO_REQUEST = "info_request"
+    REFERRAL = "referral"
+    NOT_NOW = "not_now"
+    REJECTION = "rejection"
+    AWAITING_REPLY = "awaiting_reply"
+    BOUNCE = "bounce"
+
+
+class SenderRole(StrEnum):
+    """Sender role metadata used only for evaluation breakdowns."""
+
+    FOUNDER = "founder"
+    HR = "hr"
+    RECRUITER = "recruiter"
+    SYSTEM = "system"
+
+
+class Difficulty(StrEnum):
+    """Test case difficulty rating."""
+
+    EASY = "easy"
+    MEDIUM = "medium"
+    HARD = "hard"
+
+
+class ReplyInput(BaseModel):
+    """Input payload representing an incoming reply to classify."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str | None = None
+    sent_date: str | None = None
+    context: str = ""
+    sender: str = Field(default="", alias="from")
+    subject: str = ""
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str
+
+
+class ExtractedDetails(BaseModel):
+    """Structured details extracted from a reply."""
+
+    proposed_times: list[str] | None = None
+    scheduling_link: str | None = None
+    requested_items: list[str] | None = None
+    referral_name: str | None = None
+    referral_email: str | None = None
+    channel_url: str | None = None
+    follow_up_date: str | None = None
+    return_date: str | None = None
+    alternate_contact: str | None = None
+    permanent: bool | None = None
+    do_not_contact: bool | None = None
+    offered_role: str | None = None
+
+
+class Classification(BaseModel):
+    """Result of classifying a reply and extracting its details."""
+
+    intents: list[Label]
+    primary_label: Label
+    language: str
+    details: ExtractedDetails = Field(default_factory=ExtractedDetails)
+    confidence: float = Field(ge=0.0, le=1.0)
+    injection: bool = False
+    reason: str = ""
+
+
+class Decision(BaseModel):
+    """Deterministic action decision derived from a classification."""
+
+    action: str
+    needs_review: bool
+    notes: list[str] = Field(default_factory=list)
+
+
+class SortResponse(BaseModel):
+    """Combined classification and deterministic decision returned by the sorter."""
+
+    classification: Classification
+    decision: Decision
+
+
+class TestCase(BaseModel):
+    """Schema for a single row in test_replies.jsonl."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    sent_date: str
+    sender_role: SenderRole
+    context: str
+    sender: str = Field(alias="from")
+    subject: str
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: str
+    expected_label: Label
+    acceptable_labels: list[Label]
+    expected_details: ExtractedDetails = Field(default_factory=ExtractedDetails)
+    injection: bool = False
+    difficulty: Difficulty
+    note: str = ""
+
+    @model_validator(mode="after")
+    def _validate_expected_in_acceptable(self) -> TestCase:
+        if self.expected_label not in self.acceptable_labels:
+            raise ValueError(
+                f"expected_label '{self.expected_label}' must be in acceptable_labels"
+            )
+        return self

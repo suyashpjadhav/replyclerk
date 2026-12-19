@@ -1,0 +1,12 @@
+README.md
+pyproject.toml
+src/replyclerk/__init__.py
+src/replyclerk/config.py
+src/replyclerk/dataset.py
+src/replyclerk/schemas.py
+src/replyclerk.egg-info/PKG-INFO
+src/replyclerk.egg-info/SOURCES.txt
+src/replyclerk.egg-info/dependency_links.txt
+src/replyclerk.egg-info/requires.txt
+src/replyclerk.egg-info/top_level.txt
+tests/test_dataset.py

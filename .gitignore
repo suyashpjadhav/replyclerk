@@ -16,3 +16,4 @@ __pycache__/
 
 # Generated reports
 reports/*.json
+!reports/results.md

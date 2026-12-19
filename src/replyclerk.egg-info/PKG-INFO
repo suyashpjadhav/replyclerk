@@ -1,0 +1,21 @@
+Metadata-Version: 2.4
+Name: replyclerk
+Version: 0.1.0
+Summary: Sorts founder and recruiter replies by intent, pulls out the next step, and hands uncertain cases back to the user.
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: pydantic<3.0,>=2.0
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn>=0.30.0
+Requires-Dist: google-genai>=1.0.0
+Requires-Dist: python-dotenv>=1.0.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: ruff>=0.8.0; extra == "dev"
+Requires-Dist: mypy>=1.13.0; extra == "dev"
+
+# replyclerk
+
+Sorts founder and recruiter replies by intent, pulls out the next step, and hands uncertain cases back to the user.
+
+Work in progress

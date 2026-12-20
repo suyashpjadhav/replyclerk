@@ -103,7 +103,7 @@ def test_classification_prompt_delimiters_and_allowed_fields() -> None:
     assert "sender_role" not in prompt
     assert "expected_label" not in prompt
     assert "acceptable_labels" not in prompt
-    assert PROMPT_VERSION == "v2"
+    assert PROMPT_VERSION == "v3"
 
 
 def test_prompt_defaults_reference_date_to_today_when_sent_date_missing() -> None:
@@ -286,23 +286,18 @@ def test_cache_key_differs_by_sample_index_prompt_version_and_temperature(
     assert len(sdk.models.calls) == 3
 
 
-def test_invalid_date_detail_format_is_retried(tmp_path: Any) -> None:
+def test_c08_proposed_times_without_timezone_validates() -> None:
+    details = ExtractedDetails.model_validate({"proposed_times": ["2026-12-25 16:00"]})
+    assert details.proposed_times == ["2026-12-25 16:00"]
+
+
+def test_invalid_detail_field_is_dropped_without_retry(tmp_path: Any) -> None:
     clock = _FakeClock()
-    bad_json = json.dumps(
+    bad_detail_json = json.dumps(
         {
             "intents": ["awaiting_reply"],
             "language": "en",
-            "details": {"return_date": "28th"},
-            "injection": False,
-            "reason": "OOO",
-            "self_confidence": 0.9,
-        }
-    )
-    good_json = json.dumps(
-        {
-            "intents": ["awaiting_reply"],
-            "language": "en",
-            "details": {"return_date": "2026-12-28"},
+            "details": {"return_date": "28th", "alternate_contact": "Sam"},
             "injection": False,
             "reason": "OOO",
             "self_confidence": 0.9,
@@ -310,7 +305,7 @@ def test_invalid_date_detail_format_is_retried(tmp_path: Any) -> None:
     )
 
     def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
-        return bad_json if call_num == 1 else good_json
+        return bad_detail_json
 
     sdk = _FakeSDKClient(handler)
     client = GeminiClient(
@@ -321,7 +316,39 @@ def test_invalid_date_detail_format_is_retried(tmp_path: Any) -> None:
         sdk_client=sdk,
     )
     out = client.generate("ooo prompt")
-    assert out.details.return_date == "2026-12-28"
+    assert out.intents == [Label.AWAITING_REPLY]
+    assert out.details.return_date is None
+    assert out.details.alternate_contact == "Sam"
+    assert out.dropped_fields == ["return_date"]
+    assert len(sdk.models.calls) == 1
+
+
+def test_structural_validation_error_is_retried(tmp_path: Any) -> None:
+    clock = _FakeClock()
+    missing_intents_json = json.dumps(
+        {
+            "intents": [],
+            "language": "en",
+            "details": {},
+            "injection": False,
+            "reason": "missing",
+            "self_confidence": 0.9,
+        }
+    )
+
+    def handler(model: str, contents: str, config: Any, call_num: int) -> Any:
+        return missing_intents_json if call_num == 1 else _valid_output_json("interested")
+
+    sdk = _FakeSDKClient(handler)
+    client = GeminiClient(
+        _make_settings(),
+        cache_dir=tmp_path,
+        clock=clock,
+        sleep_fn=clock.sleep,
+        sdk_client=sdk,
+    )
+    out = client.generate("missing intents prompt")
+    assert out.intents == [Label.INTERESTED]
     assert len(sdk.models.calls) == 2
 
 

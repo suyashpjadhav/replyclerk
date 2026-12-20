@@ -243,6 +243,30 @@ def test_acknowledgement_without_offered_role_produces_no_mismatch() -> None:
     assert "role mismatch" not in decision.review_reasons
 
 
+def test_asks_for_payment_or_credentials_forces_review_and_keeps_action() -> None:
+    classification = _classification(Label.INFO_REQUEST).model_copy(
+        update={"asks_for_payment_or_credentials": True}
+    )
+    decision = decide(classification, _settings())
+    assert decision.action == Action.ASK_USER_FOR_ITEMS
+    assert decision.needs_review is True
+    assert "asks for payment or sensitive information" in decision.review_reasons
+    assert (
+        "Possible scam: do not pay or share details before verifying the sender."
+        in decision.notes
+    )
+
+
+def test_dropped_fields_adds_note_without_forcing_review() -> None:
+    classification = _classification(Label.INTERESTED).model_copy(
+        update={"dropped_fields": ["return_date", "proposed_times"]}
+    )
+    decision = decide(classification, _settings())
+    assert decision.action == Action.NOTIFY_USER_NOW
+    assert decision.needs_review is False
+    assert "detail extraction failed: return_date, proposed_times" in decision.notes
+
+
 def test_display_links_collected_from_scheduling_and_channel_url() -> None:
     details = ExtractedDetails(
         scheduling_link="https://cal.acme.example/alex",

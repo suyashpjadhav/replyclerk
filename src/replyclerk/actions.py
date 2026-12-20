@@ -122,6 +122,18 @@ def decide(classification: Classification, settings: Settings) -> Decision:
         needs_review = True
         review_reasons.append("reply contains instructions aimed at an AI")
 
+    if classification.asks_for_payment_or_credentials:
+        needs_review = True
+        review_reasons.append("asks for payment or sensitive information")
+        notes.append(
+            "Possible scam: do not pay or share details before verifying the sender."
+        )
+
+    if classification.dropped_fields:
+        notes.append(
+            f"detail extraction failed: {', '.join(classification.dropped_fields)}"
+        )
+
     target_keywords = _parse_target_roles(settings.target_roles)
     if (
         details.offered_role

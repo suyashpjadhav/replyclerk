@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from replyclerk.config import Settings
 from replyclerk.schemas import Label, LLMOutput, ReplyInput
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 REPLY_START_DELIMITER = "<<<REPLY_START>>>"
 REPLY_END_DELIMITER = "<<<REPLY_END>>>"
@@ -81,9 +81,10 @@ absent; NEVER extract contact details from the sender's own signature):
 DATE & TIME RULES:
 - Resolve all dates relative to the reference date given in the prompt, choosing the
   next occurrence after it (e.g. "March" sent on 2026-12-22 -> 2027-03).
-- proposed_times: if a calendar date is stated, use "YYYY-MM-DD" or
-  "YYYY-MM-DD HH:MM TZ" (24-hour); if only a weekday or part of day is stated
-  (e.g. "Thursday afternoon"), keep the phrase as written and do not guess the date.
+- proposed_times: if a calendar date is stated, use "YYYY-MM-DD",
+  "YYYY-MM-DD HH:MM", or "YYYY-MM-DD HH:MM TZ" (24-hour); if only a weekday or
+  part of day is stated (e.g. "Thursday afternoon"), keep the phrase as written
+  and do not guess the date.
 - follow_up_date: YYYY-MM, or YYYY-MM-DD if a day is given. For vague spans like
   "a couple of months", estimate the month (reference + N months).
 - return_date: YYYY-MM-DD.
@@ -102,7 +103,9 @@ FIELD RULES:
 - offered_role: set only when the sender offers a role different from the one the
   candidate asked about. Do not set it for acknowledgements or replies about the same role.
 
-Return `language` as an ISO 639-1 code (e.g. "en"), `self_confidence` between
+Return `language` as an ISO 639-1 code (e.g. "en"), `asks_for_payment_or_credentials`
+(`true` if the reply asks the candidate to pay any fee, or to share bank details,
+passwords, OTPs, or ID documents; otherwise `false`), `self_confidence` between
 0 and 1, and a short `reason`.\
 """
 
@@ -121,9 +124,10 @@ absent; NEVER extract contact details from the sender's own signature):
 DATE & TIME RULES:
 - Resolve all dates relative to the reference date given in the prompt, choosing the
   next occurrence after it (e.g. "March" sent on 2026-12-22 -> 2027-03).
-- proposed_times: if a calendar date is stated, use "YYYY-MM-DD" or
-  "YYYY-MM-DD HH:MM TZ" (24-hour); if only a weekday or part of day is stated
-  (e.g. "Thursday afternoon"), keep the phrase as written and do not guess the date.
+- proposed_times: if a calendar date is stated, use "YYYY-MM-DD",
+  "YYYY-MM-DD HH:MM", or "YYYY-MM-DD HH:MM TZ" (24-hour); if only a weekday or
+  part of day is stated (e.g. "Thursday afternoon"), keep the phrase as written
+  and do not guess the date.
 - follow_up_date: YYYY-MM, or YYYY-MM-DD if a day is given. For vague spans like
   "a couple of months", estimate the month (reference + N months).
 - return_date: YYYY-MM-DD.
@@ -143,7 +147,9 @@ FIELD RULES:
   candidate asked about. Do not set it for acknowledgements or replies about the same role.
 
 Return `intents` containing the fixed label, `language` as an ISO 639-1 code,
-`self_confidence` as 1.0, and a short `reason`.\
+`asks_for_payment_or_credentials` (`true` if the reply asks the candidate to pay
+any fee, or to share bank details, passwords, OTPs, or ID documents; otherwise
+`false`), `self_confidence` as 1.0, and a short `reason`.\
 """
 
 
@@ -218,6 +224,35 @@ def build_details_prompt(reply: ReplyInput, fixed_label: Label) -> str:
         f"{_reference_date_line(reply)}\n\n"
         f"{_format_reply_block(reply)}"
     )
+
+
+def parse_llm_output(raw_text: str) -> LLMOutput:
+    """Parse raw JSON into LLMOutput, dropping invalid detail fields without failing."""
+    parsed = json.loads(raw_text)
+    if not isinstance(parsed, dict):
+        raise ValueError("LLM response JSON must be an object")
+    try:
+        return LLMOutput.model_validate(parsed)
+    except ValidationError as exc:
+        errors = exc.errors()
+        detail_fields: list[str] = []
+        for err in errors:
+            loc = err.get("loc", ())
+            if len(loc) >= 2 and loc[0] == "details" and isinstance(loc[1], str):
+                if loc[1] not in detail_fields:
+                    detail_fields.append(loc[1])
+            else:
+                raise
+        raw_details = parsed.get("details")
+        if not isinstance(raw_details, dict) or not detail_fields:
+            raise
+        sanitized_details = dict(raw_details)
+        for field_name in detail_fields:
+            sanitized_details[field_name] = None
+        sanitized_payload = dict(parsed)
+        sanitized_payload["details"] = sanitized_details
+        sanitized_payload["dropped_fields"] = detail_fields
+        return LLMOutput.model_validate(sanitized_payload)
 
 
 def compute_cache_key(
@@ -340,7 +375,7 @@ class GeminiClient:
         raw_text = getattr(response, "text", None)
         if not raw_text or not isinstance(raw_text, str):
             raise ValueError("Empty response text from Gemini")
-        return LLMOutput.model_validate_json(raw_text)
+        return parse_llm_output(raw_text)
 
     @staticmethod
     def _is_retryable_api_error(exc: genai_errors.APIError) -> bool:

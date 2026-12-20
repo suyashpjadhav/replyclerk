@@ -49,7 +49,7 @@ def test_temporary_bounce(dataset_by_id: dict[str, EvalCase]) -> None:
     assert result.rule_name
 
 
-@pytest.mark.parametrize("case_id", ["r33", "r34", "r36", "r45"])
+@pytest.mark.parametrize("case_id", ["r33", "r34", "r36"])
 def test_auto_reply_awaiting_reply(
     dataset_by_id: dict[str, EvalCase], case_id: str
 ) -> None:
@@ -58,6 +58,16 @@ def test_auto_reply_awaiting_reply(
     assert result.label == Label.AWAITING_REPLY
     assert result.needs_detail_extraction is True
     assert result.rule_name
+
+
+def test_auto_generated_is_sent_to_llm(dataset_by_id: dict[str, EvalCase]) -> None:
+    assert apply_rules(_to_reply_input(dataset_by_id["r45"])) is None
+    reply = ReplyInput(
+        sender="ats@acme.example",
+        headers={"AUTO-SUBMITTED": "AUTO-GENERATED"},
+        body="Thank you for applying.",
+    )
+    assert apply_rules(reply) is None
 
 
 def test_auto_reply_exception_returns_none(dataset_by_id: dict[str, EvalCase]) -> None:
@@ -83,7 +93,6 @@ def test_auto_submitted_no_returns_none() -> None:
     ("headers", "expected_label"),
     [
         ({"auto-submitted": "auto-replied"}, Label.AWAITING_REPLY),
-        ({"AUTO-SUBMITTED": "AUTO-GENERATED"}, Label.AWAITING_REPLY),
         ({"x-autoreply": "yes"}, Label.AWAITING_REPLY),
         (
             {"content-type": "multipart/report; report-type=delivery-status"},

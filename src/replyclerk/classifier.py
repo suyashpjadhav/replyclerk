@@ -116,6 +116,8 @@ def classify(
                 confidence=1.0,
                 confidence_source="rule",
                 injection=llm_out.injection,
+                asks_for_payment_or_credentials=llm_out.asks_for_payment_or_credentials,
+                dropped_fields=llm_out.dropped_fields,
                 reason=f"Matched rule: {rule_result.rule_name}",
             )
             model_used = _resolve_model_name(client, settings)
@@ -158,6 +160,8 @@ def classify(
             confidence=only.self_confidence,
             confidence_source="self_reported",
             injection=only.injection,
+            asks_for_payment_or_credentials=only.asks_for_payment_or_credentials,
+            dropped_fields=only.dropped_fields,
             reason=only.reason,
         )
     else:
@@ -173,6 +177,10 @@ def classify(
             confidence=winning_count / len(samples),
             confidence_source="agreement",
             injection=any(sample.injection for sample in samples),
+            asks_for_payment_or_credentials=any(
+                sample.asks_for_payment_or_credentials for sample in samples
+            ),
+            dropped_fields=first_matching.dropped_fields,
             reason=first_matching.reason,
         )
 

@@ -116,12 +116,13 @@ class ExtractedDetails(BaseModel):
         for item in value:
             if re.match(r"^\d{4}-\d{2}-\d{2}", item):
                 if not re.fullmatch(
-                    r"\d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d [A-Za-z0-9_/+:-]+)?",
+                    r"\d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d"
+                    r"(?: [A-Za-z0-9_/+:-]+)?)?",
                     item,
                 ):
                     raise ValueError(
-                        "proposed_times with a calendar date must be 'YYYY-MM-DD' or "
-                        "'YYYY-MM-DD HH:MM TZ' (24-hour)"
+                        "proposed_times with a calendar date must be 'YYYY-MM-DD', "
+                        "'YYYY-MM-DD HH:MM', or 'YYYY-MM-DD HH:MM TZ' (24-hour)"
                     )
                 date.fromisoformat(item[:10])
             elif re.search(r"\b\d{4}/\d{2}/\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b", item):
@@ -138,6 +139,8 @@ class LLMOutput(BaseModel):
     language: str
     details: ExtractedDetails = Field(default_factory=ExtractedDetails)
     injection: bool = False
+    asks_for_payment_or_credentials: bool = False
+    dropped_fields: list[str] = Field(default_factory=list)
     reason: str = ""
     self_confidence: float = Field(ge=0.0, le=1.0)
 
@@ -152,6 +155,8 @@ class Classification(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     confidence_source: ConfidenceSource
     injection: bool = False
+    asks_for_payment_or_credentials: bool = False
+    dropped_fields: list[str] = Field(default_factory=list)
     reason: str = ""
 
 

@@ -40,9 +40,9 @@ def _is_temporary_bounce(body: str) -> bool:
 
 
 def _has_auto_reply_header(headers: dict[str, str]) -> bool:
-    """Return True if Auto-Submitted (!= 'no') or X-Autoreply is present."""
+    """Return True if Auto-Submitted is 'auto-replied' (RFC 3834) or X-Autoreply is present."""
     auto_submitted = headers.get("auto-submitted")
-    if auto_submitted is not None and auto_submitted.lower() != "no":
+    if auto_submitted is not None and auto_submitted.lower() == "auto-replied":
         return True
     return "x-autoreply" in headers
 

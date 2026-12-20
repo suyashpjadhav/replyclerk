@@ -354,7 +354,9 @@ def test_fake_run_writes_only_to_reports_fake_and_preserves_real_reports(
     fake_json = reports_dir / "fake" / "results.json"
     assert fake_md.exists()
     assert fake_json.exists()
-    assert "FAKE RUN - numbers are not meaningful" in fake_md.read_text(encoding="utf-8")
+    fake_md_text = fake_md.read_text(encoding="utf-8")
+    assert "FAKE RUN - numbers are not meaningful" in fake_md_text
+    assert "Dropped detail fields:" in fake_md_text
 
     payload = json.loads(fake_json.read_text(encoding="utf-8"))
     assert "records" in payload
@@ -371,6 +373,7 @@ def test_fake_run_writes_only_to_reports_fake_and_preserves_real_reports(
         "needs_review",
         "review_reasons",
         "details",
+        "dropped_fields",
     }
     assert "body" not in rec
 

@@ -173,6 +173,7 @@ class RowRecordSummary(BaseModel):
     needs_review: bool
     review_reasons: list[str]
     details: ExtractedDetails | None
+    dropped_fields: list[str] = Field(default_factory=list)
     error: str | None = None
 
 
@@ -601,6 +602,7 @@ def build_row_records(records: Sequence[EvalRecord]) -> list[RowRecordSummary]:
                     needs_review=False,
                     review_reasons=[],
                     details=None,
+                    dropped_fields=[],
                     error=r.error,
                 )
             )
@@ -617,6 +619,7 @@ def build_row_records(records: Sequence[EvalRecord]) -> list[RowRecordSummary]:
                     needs_review=r.response.decision.needs_review,
                     review_reasons=r.response.decision.review_reasons,
                     details=r.response.classification.details,
+                    dropped_fields=r.response.classification.dropped_fields,
                     error=None,
                 )
             )
@@ -805,6 +808,12 @@ def render_markdown_report(report: EvalReport) -> str:
             )
     else:
         lines.append("No expected detail fields in this evaluation set.")
+    dropped_total = sum(len(rec.dropped_fields) for rec in report.records)
+    dropped_rows = sum(1 for rec in report.records if rec.dropped_fields)
+    lines.append("")
+    lines.append(
+        f"Dropped detail fields: {dropped_total} (across {dropped_rows} rows)"
+    )
     lines.append("")
 
     # Review Split

@@ -87,3 +87,13 @@ replyclerk/
 Known limitations (v2). Free-text fields are matched by wording, so some correct extractions count as errors. Of the 4 requested_items mismatches, 3 express the same request in different words, and one (r14) captured the format of the request but not its subject. One relative return date ("after the 28th", r35) was not extracted. One test label (r11) uses a 5-word item, longer than the prompt's 1-4 word rule. These were left as they are rather than tuned on the development set.
 
 v1 -> v2 changes: added the reference date (outside the untrusted delimiters), date and time formats with validators, short requested_items, person-only referral_name, different-role-only offered_role, prefix-based role matching, and temperature in the cache key. Results: strict accuracy 98% -> 100%; follow_up_date 0/5 -> 5/5; return_date 0/3 -> 2/3; proposed_times 4/6 -> 6/6; referral_name 4/5 -> 5/5; requested_items 5/9 -> 5/9; reviews 5 (1 false alarm) -> 4 (all justified).
+
+v3 changes (made after seeing challenge-set failures, so v3's challenge score is not an unbiased estimate; the blind set measures that): proposed_times accepts times without a time zone; invalid detail fields are dropped instead of failing the whole classification, with no retries for detail-only errors; Auto-Submitted: auto-generated messages go to the LLM instead of the rules (RFC 3834); replies asking for payment or credentials go to review.
+
+Challenge set v2 -> v3: strict 80% -> 85%; lenient 90% -> 95%; crashes 1 -> 0; consequential errors handled without review 2 -> 0. Development set v3: 50/50 strict, no regressions.
+
+Findings:
+- A strict format check on one detail field (c08: a time without a time zone) failed the whole classification across 6 retries. Deterministic failures should not be retried.
+- The model consistently resolves weekday-only times to correct calendar dates (r05, c08) although the guide says to keep them as written.
+- Replies that offer a next step as a question (c01, c03, c09) flip between interested and info_request across prompt versions. The guide does not define this boundary; both labels alert the user, so the practical impact is small.
+- Self-reported confidence does not separate right from wrong answers (challenge set: 0.975 correct vs 0.967 incorrect), and a rule-based decision was wrong once at confidence 1.0 (c17 in v2).

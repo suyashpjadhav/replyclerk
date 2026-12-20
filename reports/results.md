@@ -4,14 +4,15 @@
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-12-19 20:48:55 UTC |
+| Date | 2026-12-20 09:52:46 UTC |
+| Dataset | `test_replies.jsonl` |
 | Model | `gemini-3.5-flash-lite` |
 | Fallback Model | `gemini-3.1-flash-lite` |
-| PROMPT_VERSION | `v2` |
+| PROMPT_VERSION | `v3` |
 | SAMPLES | 1 |
 | REVIEW_THRESHOLD | 0.7 |
 | Rows | 50 |
-| Duration | 544.89s |
+| Duration | 377.84s |
 
 ## Overall & Highlighted Metrics
 
@@ -63,14 +64,14 @@ Matching rules: string fields are compared case-insensitive and trimmed; boolean
 | `alternate_contact` | 2 | 2 | 100.0% |
 | `channel_url` | 5 | 5 | 100.0% |
 | `do_not_contact` | 1 | 1 | 100.0% |
-| `follow_up_date` | 5 | 5 | 100.0% |
+| `follow_up_date` | 4 | 5 | 80.0% |
 | `offered_role` | 1 | 1 | 100.0% |
 | `permanent` | 4 | 4 | 100.0% |
-| `proposed_times` | 6 | 6 | 100.0% |
+| `proposed_times` | 5 | 6 | 83.3% |
 | `referral_email` | 5 | 5 | 100.0% |
 | `referral_name` | 5 | 5 | 100.0% |
-| `requested_items` | 5 | 9 | 55.6% |
-| `return_date` | 2 | 3 | 66.7% |
+| `requested_items` | 6 | 9 | 66.7% |
+| `return_date` | 3 | 3 | 100.0% |
 | `scheduling_link` | 1 | 1 | 100.0% |
 
 ## Review Split
@@ -84,9 +85,9 @@ Matching rules: string fields are compared case-insensitive and trimmed; boolean
 
 | Source | Correct Count | Mean Conf (Correct) | Incorrect Count | Mean Conf (Incorrect) |
 | --- | ---: | ---: | ---: | ---: |
-| `rule` | 7 | 1.000 | 0 | N/A |
-| `self_reported` | 43 | 0.993 | 0 | N/A |
-| `overall` | 50 | 0.994 | 0 | N/A |
+| `rule` | 6 | 1.000 | 0 | N/A |
+| `self_reported` | 44 | 0.994 | 0 | N/A |
+| `overall` | 50 | 0.995 | 0 | N/A |
 
 ## Breakdowns
 
@@ -111,8 +112,8 @@ Matching rules: string fields are compared case-insensitive and trimmed; boolean
 
 | Source | Rows |
 | --- | ---: |
-| Rules | 7 |
-| LLM | 43 |
+| Rules | 6 |
+| LLM | 44 |
 | Errors (`LLMUnavailableError`) | 0 |
 
 ## Incorrect Rows (Strict)

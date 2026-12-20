@@ -21,6 +21,8 @@ class Settings(BaseModel):
     review_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     samples: int = Field(default=1, ge=1)
     target_roles: str = ""
+    classify_per_minute: int = Field(default=10, ge=1)
+    demo_daily_limit: int = Field(default=200, ge=1)
 
 
 def load_settings(env_file: Path | str | None = None) -> Settings:
@@ -38,4 +40,6 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         review_threshold=float(os.getenv("REVIEW_THRESHOLD", "0.7")),
         samples=int(os.getenv("SAMPLES", "1")),
         target_roles=os.getenv("TARGET_ROLES", ""),
+        classify_per_minute=int(os.getenv("CLASSIFY_PER_MINUTE", "10")),
+        demo_daily_limit=int(os.getenv("DEMO_DAILY_LIMIT", "200")),
     )

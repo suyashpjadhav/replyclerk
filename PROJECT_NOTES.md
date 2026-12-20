@@ -47,7 +47,7 @@ replyclerk/
 │   ├── actions.py              # [Phase 4 - DONE]
 │   ├── pipeline.py             # [Phase 4 - DONE]
 │   ├── logging_utils.py        # [Phase 3 - DONE]
-│   ├── api.py                  # [Pending]
+│   ├── api.py                  # [Phase 6 - DONE]
 │   └── eval.py                 # [Phase 5 - DONE]
 ├── tests/
 │   ├── test_dataset.py         # [Phase 1 - DONE]
@@ -58,7 +58,7 @@ replyclerk/
 │   ├── test_classifier.py      # [Phase 3 - DONE]
 │   ├── test_logging.py         # [Phase 3 - DONE]
 │   ├── test_eval.py            # [Phase 5 - DONE]
-│   └── test_api.py             # [Pending]
+│   └── test_api.py             # [Phase 6 - DONE]
 └── reports/
     └── results.md              # [Pending]
 ```
@@ -81,6 +81,16 @@ replyclerk/
   - Options: `--dataset PATH` (defaults to `test_replies.jsonl`; non-default datasets write to `reports/<dataset-name>/results.md` and `results.json` without touching `reports/results.md`), `--fake` (uses `FakeLLM`, writes only to `reports/fake/`, labeled `"FAKE RUN - numbers are not meaningful"`), `--samples N` (overrides `SAMPLES`), `--ids r01,r30` (runs only selected IDs, writes to `reports/partial/`).
   - Output files: full real runs write `reports/results.md` (or `reports/<dataset-name>/results.md`, committed), `results.json` (gitignored, includes per-row `records` without bodies), and append one summary row (including the dataset file name) to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.
   - Evaluation sets: the blind set lives in `blind_replies.jsonl`, is labelled and committed before it is ever run, and is run once per prompt version. `challenge_replies.jsonl` is an author-written challenge set aimed at gaps in the guide, reported separately.
+- Phase 6 (`api.py`, `config.py`, `.env.example`, `tests/test_api.py`).
+  - App factory: `create_app(settings, client)` (with module-level `app = create_app()` that constructs `GeminiClient` lazily on first `/classify` so missing `GEMINI_API_KEY` does not crash startup).
+  - Endpoints:
+    - `GET /` -> self-contained HTML/CSS/vanilla-JS demo page (uses `textContent` only, plain-text links, no external scripts/fonts/CDNs).
+    - `GET /health` -> `{"status": "ok", "prompt_version": "v3"}`.
+    - `GET /examples` -> 5 curated fictional rows (`r01`, `r20`, `r29`, `r37`, `r47`) from `test_replies.jsonl` with `id`, `title`, `context`, `from`, `subject`, `headers`, `body`, `sent_date` (no `expected_label`, `acceptable_labels`, `expected_details`, or `note`).
+    - `POST /classify` -> validates `body` (1-5000 chars), `subject` (<=300), `sender`/`from` (<=320), `headers` (<=20 entries, values <=500 chars), `context` (<=1000), `sent_date`; runs `pipeline.sort_reply` and returns `SortResponse`; maps `LLMUnavailableError` or missing API key to 503.
+  - Abuse protection (in-memory, single-instance only):
+    - `CLASSIFY_PER_MINUTE` (default `10`): per-IP 60s sliding window on `POST /classify` -> 429 `"Too many requests. Please wait a minute."`.
+    - `DEMO_DAILY_LIMIT` (default `200`): global UTC-day cap on `POST /classify` -> 429 `"The demo's daily limit has been reached. Please try again tomorrow."`.
 
 ## README notes
 

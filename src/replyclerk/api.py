@@ -195,21 +195,62 @@ def _render_demo_html(settings: Settings) -> str:
       max-width: 820px;
       margin: 0 auto;
     }}
+    header {{
+      margin-bottom: 0.75rem;
+    }}
     header h1 {{
-      margin: 0 0 0.25rem;
-      font-size: 1.75rem;
+      margin: 0 0 0.2rem;
+      font-size: 1.65rem;
     }}
     header p {{
-      margin: 0 0 1rem;
+      margin: 0;
       color: var(--muted);
+      font-size: 0.96rem;
+    }}
+    .results-strip {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.85rem;
+      margin-bottom: 1rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 1rem;
+      justify-content: space-between;
+      align-items: center;
+    }}
+    .results-strip strong {{
+      color: var(--text);
+      font-weight: 600;
     }}
     .notice {{
-      background: var(--notice-bg);
-      border: 1px solid var(--notice-border);
-      border-radius: 8px;
-      padding: 0.75rem 1rem;
-      margin-bottom: 1.25rem;
-      font-size: 0.95rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.82rem;
+      background: var(--bg);
+    }}
+    .example-row {{
+      display: flex;
+      gap: 0.65rem;
+      align-items: end;
+      margin-bottom: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }}
+    .example-select-wrap {{
+      flex: 1;
+      min-width: 0;
+    }}
+    @media (max-width: 600px) {{
+      .example-row {{
+        flex-direction: column;
+        align-items: stretch;
+      }}
     }}
     .card {{
       background: var(--surface);
@@ -253,13 +294,20 @@ def _render_demo_html(settings: Settings) -> str:
       color: #fff;
       border: none;
       border-radius: 6px;
-      padding: 0.65rem 1.25rem;
+      padding: 0.6rem 1.15rem;
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }}
     button:hover {{ background: var(--accent-hover); }}
     button:disabled {{ opacity: 0.6; cursor: wait; }}
+    .btn-secondary {{
+      background: #24292f;
+    }}
+    .btn-secondary:hover {{
+      background: #32383f;
+    }}
     .error-box {{
       background: var(--error-bg);
       border: 1px solid var(--error-border);
@@ -268,35 +316,59 @@ def _render_demo_html(settings: Settings) -> str:
       margin-bottom: 1.25rem;
       display: none;
     }}
-    .result-grid {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1rem;
+    .result-header {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem 1rem;
+      margin-bottom: 0.85rem;
     }}
-    .stat {{
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.65rem 0.8rem;
-      background: var(--bg);
-    }}
-    .stat-label {{
-      font-size: 0.78rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }}
-    .stat-value {{
+    .label-badge {{
+      display: inline-block;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
       font-weight: 700;
-      font-size: 1rem;
-      margin-top: 0.15rem;
-      word-break: break-word;
+      border: 1px solid var(--border);
+      background: var(--badge-bg);
+      color: var(--text);
+    }}
+    .label-interested {{ background: #dafbe1; color: #116329; border-color: #aceebb; }}
+    .label-info_request {{ background: #ddf4ff; color: #0550ae; border-color: #b6e3ff; }}
+    .label-referral {{ background: #fbefff; color: #6639ba; border-color: #ecd8ff; }}
+    .label-not_now {{ background: #fff8c5; color: #7d4e00; border-color: #eac54f; }}
+    .label-rejection {{ background: #eaeef2; color: #424a53; border-color: #d0d7de; }}
+    .label-awaiting_reply {{ background: #e6f7f5; color: #0f5b57; border-color: #b5e4df; }}
+    .label-bounce {{ background: #ffebe9; color: #a40e26; border-color: #ffcecb; }}
+    .action-sentence {{
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 0 0 0.75rem;
+    }}
+    .meta-line {{
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-bottom: 0.85rem;
+    }}
+    .review-box {{
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.9rem;
+      display: none;
+    }}
+    .review-box-title {{
+      font-weight: 700;
+      color: #9a3412;
+      margin-bottom: 0.3rem;
+      font-size: 0.92rem;
     }}
     .flags {{
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
-      margin-bottom: 1rem;
+      margin-bottom: 0.85rem;
     }}
     .badge {{
       display: inline-block;
@@ -310,24 +382,51 @@ def _render_demo_html(settings: Settings) -> str:
     .badge-warn {{
       background: var(--warn-bg);
       border-color: var(--warn-border);
+      color: #9a3412;
+    }}
+    .section {{
+      margin-top: 0.85rem;
+      display: none;
     }}
     .section-title {{
       font-weight: 700;
-      font-size: 0.9rem;
-      margin: 0.9rem 0 0.35rem;
+      font-size: 0.88rem;
+      margin: 0 0 0.35rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }}
     ul {{
-      margin: 0.25rem 0 0.5rem 1.25rem;
+      margin: 0.2rem 0 0.4rem 1.25rem;
       padding: 0;
     }}
-    pre {{
+    .kv-list {{
+      display: grid;
+      grid-template-columns: minmax(140px, auto) 1fr;
+      gap: 0.35rem 0.85rem;
+      margin: 0;
+      padding: 0.65rem 0.8rem;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 0.75rem;
-      overflow-x: auto;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
+    }}
+    .kv-list dt {{
+      font-weight: 600;
+      color: var(--muted);
+    }}
+    .kv-list dd {{
       margin: 0;
+      word-break: break-word;
+    }}
+    @media (max-width: 520px) {{
+      .kv-list {{
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+      }}
+      .kv-list dd {{
+        margin-bottom: 0.4rem;
+      }}
     }}
     footer {{
       color: var(--muted);
@@ -351,17 +450,28 @@ def _render_demo_html(settings: Settings) -> str:
       </p>
     </header>
 
-    <div class="notice" role="note">
-      Don't paste real emails containing personal information. This demo uses the
-      Gemini API's free tier, where Google may use inputs to improve its products.
+    <div class="results-strip" aria-label="Evaluation summary">
+      <span>
+        <strong>Development set:</strong> 50/50 &middot;
+        <strong>Challenge set:</strong> 17/20 (85%) &middot;
+        <strong>Blind set:</strong> in progress
+      </span>
+      <span>
+        Full evaluation reports: github.com/suyashpjadhav/replyclerk/tree/main/reports
+      </span>
     </div>
 
     <section class="card" aria-label="Reply input form">
-      <div class="field">
-        <label for="example-select">Load an example</label>
-        <select id="example-select">
-          <option value="">-- Choose a fictional example --</option>
-        </select>
+      <div class="example-row">
+        <div class="example-select-wrap">
+          <label for="example-select">Try an example</label>
+          <select id="example-select">
+            <option value="">-- Choose a fictional example --</option>
+          </select>
+        </div>
+        <button id="classify-example-btn" class="btn-secondary" type="button">
+          Classify example
+        </button>
       </div>
 
       <form id="classify-form">
@@ -383,6 +493,10 @@ def _render_demo_html(settings: Settings) -> str:
 
         <div class="field">
           <label for="body-input">Reply body</label>
+          <div class="notice" role="note">
+            Don't paste real emails containing personal information. This demo uses the
+            Gemini API's free tier, where Google may use inputs to improve its products.
+          </div>
           <textarea
             id="body-input"
             required
@@ -408,41 +522,39 @@ def _render_demo_html(settings: Settings) -> str:
       aria-label="Classification result"
       style="display: none;"
     >
-      <div class="result-grid">
-        <div class="stat">
-          <div class="stat-label">Primary label</div>
-          <div id="res-primary-label" class="stat-value"></div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Suggested action</div>
-          <div id="res-action" class="stat-value"></div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Confidence</div>
-          <div id="res-confidence" class="stat-value"></div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">All intents</div>
-          <div id="res-intents" class="stat-value"></div>
-        </div>
+      <div class="result-header">
+        <span id="res-primary-label" class="label-badge"></span>
+        <span id="res-meta" class="meta-line" style="margin-bottom: 0;"></span>
+      </div>
+
+      <p id="res-action" class="action-sentence"></p>
+
+      <div id="res-review-box" class="review-box" role="status">
+        <div class="review-box-title">Needs review</div>
+        <ul id="res-review-reasons"></ul>
       </div>
 
       <div id="res-flags" class="flags"></div>
 
-      <div class="section-title">Review reasons</div>
-      <ul id="res-review-reasons"></ul>
+      <div id="sec-notes" class="section">
+        <div class="section-title">Notes</div>
+        <ul id="res-notes"></ul>
+      </div>
 
-      <div class="section-title">Notes</div>
-      <ul id="res-notes"></ul>
+      <div id="sec-links" class="section">
+        <div class="section-title">Display links (plain text)</div>
+        <ul id="res-links"></ul>
+      </div>
 
-      <div class="section-title">Display links (plain text)</div>
-      <ul id="res-links"></ul>
+      <div id="sec-dropped" class="section">
+        <div class="section-title">Dropped fields</div>
+        <div id="res-dropped"></div>
+      </div>
 
-      <div class="section-title">Dropped fields</div>
-      <div id="res-dropped"></div>
-
-      <div class="section-title">Extracted details</div>
-      <pre id="res-details"></pre>
+      <div id="sec-details" class="section">
+        <div class="section-title">Extracted details</div>
+        <dl id="res-details" class="kv-list"></dl>
+      </div>
     </section>
 
     <footer>
@@ -462,7 +574,23 @@ def _render_demo_html(settings: Settings) -> str:
 
   <script>
     (function () {{
+      const ACTION_SENTENCES = {{
+        notify_user_now: "Alert the user now and start the prep brief.",
+        ask_user_for_items: "Ask the user for the requested items.",
+        draft_referral_for_approval:
+          "Draft a note to the referred contact for your approval.",
+        show_application_link: "Show the application link for you to review.",
+        expect_new_contact: "Expect a new contact to reach out.",
+        suggest_reminder: "Suggest setting a follow-up reminder.",
+        close_thread: "Close the thread and stop follow-ups.",
+        keep_waiting: "Keep the thread open and wait for a reply.",
+        try_backup_contact: "Close this thread and try a backup contact.",
+        block_contact: "Block further emails to this contact.",
+        route_to_user: "Route this reply straight to you for manual review."
+      }};
+
       const exampleSelect = document.getElementById("example-select");
+      const classifyExampleBtn = document.getElementById("classify-example-btn");
       const form = document.getElementById("classify-form");
       const contextInput = document.getElementById("context-input");
       const fromInput = document.getElementById("from-input");
@@ -486,13 +614,24 @@ def _render_demo_html(settings: Settings) -> str:
         errorBox.style.display = "none";
       }}
 
-      function renderList(elementId, items, emptyText) {{
-        const listEl = document.getElementById(elementId);
+      function populateExample(item) {{
+        contextInput.value = item.context || "";
+        fromInput.value = item.from || "";
+        subjectInput.value = item.subject || "";
+        bodyInput.value = item.body || "";
+        headersInput.value = item.headers && Object.keys(item.headers).length > 0
+          ? JSON.stringify(item.headers, null, 2)
+          : "";
+        selectedSentDate = item.sent_date || null;
+        clearError();
+      }}
+
+      function renderOptionalList(sectionId, listId, items) {{
+        const secEl = document.getElementById(sectionId);
+        const listEl = document.getElementById(listId);
         listEl.replaceChildren();
         if (!items || items.length === 0) {{
-          const li = document.createElement("li");
-          li.textContent = emptyText;
-          listEl.appendChild(li);
+          secEl.style.display = "none";
           return;
         }}
         for (const item of items) {{
@@ -500,6 +639,7 @@ def _render_demo_html(settings: Settings) -> str:
           li.textContent = String(item);
           listEl.appendChild(li);
         }}
+        secEl.style.display = "block";
       }}
 
       function addBadge(container, text, isWarn) {{
@@ -507,6 +647,29 @@ def _render_demo_html(settings: Settings) -> str:
         span.className = isWarn ? "badge badge-warn" : "badge";
         span.textContent = text;
         container.appendChild(span);
+      }}
+
+      function renderDetails(details) {{
+        const secEl = document.getElementById("sec-details");
+        const dlEl = document.getElementById("res-details");
+        dlEl.replaceChildren();
+        if (!details || typeof details !== "object") {{
+          secEl.style.display = "none";
+          return;
+        }}
+        let count = 0;
+        for (const [key, val] of Object.entries(details)) {{
+          if (val === null || val === undefined || val === "") continue;
+          if (Array.isArray(val) && val.length === 0) continue;
+          const dt = document.createElement("dt");
+          dt.textContent = key;
+          const dd = document.createElement("dd");
+          dd.textContent = Array.isArray(val) ? val.join(", ") : String(val);
+          dlEl.appendChild(dt);
+          dlEl.appendChild(dd);
+          count += 1;
+        }}
+        secEl.style.display = count > 0 ? "block" : "none";
       }}
 
       async function loadExamples() {{
@@ -532,19 +695,20 @@ def _render_demo_html(settings: Settings) -> str:
           selectedSentDate = null;
           return;
         }}
-        contextInput.value = item.context || "";
-        fromInput.value = item.from || "";
-        subjectInput.value = item.subject || "";
-        bodyInput.value = item.body || "";
-        headersInput.value = item.headers && Object.keys(item.headers).length > 0
-          ? JSON.stringify(item.headers, null, 2)
-          : "";
-        selectedSentDate = item.sent_date || null;
-        clearError();
+        populateExample(item);
       }});
 
-      form.addEventListener("submit", async function (event) {{
-        event.preventDefault();
+      classifyExampleBtn.addEventListener("click", function () {{
+        const item = examplesById[exampleSelect.value];
+        if (!item) {{
+          showError("Please choose an example from the dropdown first.");
+          return;
+        }}
+        populateExample(item);
+        runClassify();
+      }});
+
+      async function runClassify() {{
         clearError();
 
         let parsedHeaders = {{}};
@@ -575,6 +739,7 @@ def _render_demo_html(settings: Settings) -> str:
         }}
 
         classifyBtn.disabled = true;
+        classifyExampleBtn.disabled = true;
         try {{
           const resp = await fetch("/classify", {{
             method: "POST",
@@ -613,38 +778,74 @@ def _render_demo_html(settings: Settings) -> str:
           const cls = data.classification;
           const dec = data.decision;
 
-          document.getElementById("res-primary-label").textContent = cls.primary_label;
-          document.getElementById("res-action").textContent = dec.action;
-          document.getElementById("res-confidence").textContent =
-            String(cls.confidence) + " (" + cls.confidence_source + ")";
-          document.getElementById("res-intents").textContent = (cls.intents || []).join(", ");
+          const labelEl = document.getElementById("res-primary-label");
+          labelEl.className = "label-badge label-" + String(cls.primary_label);
+          labelEl.textContent = cls.primary_label;
+
+          const intents = cls.intents || [];
+          const metaParts = [
+            "Confidence: " + String(cls.confidence) + " (" + cls.confidence_source + ")"
+          ];
+          if (intents.length > 1) {{
+            metaParts.push("All intents: " + intents.join(", "));
+          }}
+          document.getElementById("res-meta").textContent = metaParts.join(" · ");
+
+          document.getElementById("res-action").textContent =
+            ACTION_SENTENCES[dec.action] || dec.action;
+
+          const reviewBox = document.getElementById("res-review-box");
+          const reviewList = document.getElementById("res-review-reasons");
+          reviewList.replaceChildren();
+          if (dec.needs_review) {{
+            const reasons = dec.review_reasons && dec.review_reasons.length > 0
+              ? dec.review_reasons
+              : ["Flagged for manual review."];
+            for (const reason of reasons) {{
+              const li = document.createElement("li");
+              li.textContent = String(reason);
+              reviewList.appendChild(li);
+            }}
+            reviewBox.style.display = "block";
+          }} else {{
+            reviewBox.style.display = "none";
+          }}
 
           const flagsEl = document.getElementById("res-flags");
           flagsEl.replaceChildren();
-          addBadge(flagsEl, "needs_review: " + String(dec.needs_review), dec.needs_review);
-          addBadge(flagsEl, "injection: " + String(cls.injection), cls.injection);
-          addBadge(
-            flagsEl,
-            "payment/credentials: " + String(cls.asks_for_payment_or_credentials),
-            cls.asks_for_payment_or_credentials
-          );
+          if (cls.injection) {{
+            addBadge(flagsEl, "Prompt injection detected", true);
+          }}
+          if (cls.asks_for_payment_or_credentials) {{
+            addBadge(flagsEl, "Asks for payment or credentials", true);
+          }}
+          flagsEl.style.display = flagsEl.childElementCount > 0 ? "flex" : "none";
 
-          renderList("res-review-reasons", dec.review_reasons, "None");
-          renderList("res-notes", dec.notes, "None");
-          renderList("res-links", dec.display_links, "None");
+          renderOptionalList("sec-notes", "res-notes", dec.notes);
+          renderOptionalList("sec-links", "res-links", dec.display_links);
 
           const dropped = cls.dropped_fields || [];
-          document.getElementById("res-dropped").textContent =
-            dropped.length > 0 ? dropped.join(", ") : "None";
-          document.getElementById("res-details").textContent =
-            JSON.stringify(cls.details || {{}}, null, 2);
+          const droppedSec = document.getElementById("sec-dropped");
+          if (dropped.length > 0) {{
+            document.getElementById("res-dropped").textContent = dropped.join(", ");
+            droppedSec.style.display = "block";
+          }} else {{
+            droppedSec.style.display = "none";
+          }}
 
+          renderDetails(cls.details);
           resultCard.style.display = "block";
         }} catch (_err) {{
           showError("Network error while contacting the server.");
         }} finally {{
           classifyBtn.disabled = false;
+          classifyExampleBtn.disabled = false;
         }}
+      }}
+
+      form.addEventListener("submit", function (event) {{
+        event.preventDefault();
+        runClassify();
       }});
 
       loadExamples();

@@ -197,6 +197,13 @@ def test_demo_page_contains_notice_and_no_innerhtml() -> None:
     assert "innerHTML" not in html_text
     assert "backend,ml" in html_text
     assert "v3" in html_text
+    assert "Development set:" in html_text
+    assert "50/50" in html_text
+    assert "17/20 (85%)" in html_text
+    assert "github.com/suyashpjadhav/replyclerk/tree/main/reports" in html_text
+    assert "Try an example" in html_text
+    assert "Classify example" in html_text
+    assert "label-interested" in html_text
 
 
 def test_classify_logs_no_body_text(caplog: pytest.LogCaptureFixture) -> None:

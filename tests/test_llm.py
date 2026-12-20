@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -366,3 +367,17 @@ def test_extracted_details_rejects_invalid_date_and_time_formats(
 ) -> None:
     with pytest.raises(ValueError):
         ExtractedDetails.model_validate({field: bad_value})
+
+
+def test_gemini_client_creates_cache_dir_from_settings(tmp_path: Path) -> None:
+    target_dir = tmp_path / "nested" / "llm-cache"
+    assert not target_dir.exists()
+
+    settings = Settings(
+        gemini_api_key="fake-key",
+        llm_cache_dir=str(target_dir),
+    )
+    sdk = _FakeSDKClient(lambda _m, _c, _cfg: _valid_output_json("interested"))
+    GeminiClient(settings, sdk_client=sdk)
+
+    assert target_dir.is_dir()

@@ -23,6 +23,7 @@ class Settings(BaseModel):
     target_roles: str = ""
     classify_per_minute: int = Field(default=10, ge=1)
     demo_daily_limit: int = Field(default=200, ge=1)
+    llm_cache_dir: str = ".cache/llm"
 
 
 def load_settings(env_file: Path | str | None = None) -> Settings:
@@ -42,4 +43,5 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         target_roles=os.getenv("TARGET_ROLES", ""),
         classify_per_minute=int(os.getenv("CLASSIFY_PER_MINUTE", "10")),
         demo_daily_limit=int(os.getenv("DEMO_DAILY_LIMIT", "200")),
+        llm_cache_dir=os.getenv("LLM_CACHE_DIR", ".cache/llm"),
     )

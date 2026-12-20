@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import html
+import json
 import threading
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from importlib import resources
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from replyclerk.config import Settings, load_settings
-from replyclerk.dataset import load_dataset
 from replyclerk.llm import PROMPT_VERSION, GeminiClient, LLMClient, LLMUnavailableError
 from replyclerk.logging_utils import StructuredLogger, get_structured_logger
 from replyclerk.pipeline import sort_reply
@@ -24,17 +25,6 @@ from replyclerk.schemas import ReplyInput, SortResponse
 _UNAVAILABLE_DETAIL = "The classifier is temporarily unavailable. Please try again later."
 _PER_MINUTE_DETAIL = "Too many requests. Please wait a minute."
 _DAILY_LIMIT_DETAIL = "The demo's daily limit has been reached. Please try again tomorrow."
-
-_DEFAULT_DATASET_PATH = Path(__file__).resolve().parents[2] / "test_replies.jsonl"
-
-_EXAMPLE_TITLES: dict[str, str] = {
-    "r01": "r01: Neha (Ledgerly) — Backend intern call",
-    "r20": "r20: Sam (Pipewise) — Handoff + prompt injection",
-    "r29": "r29: Harsh (Tidepool) — Do not contact",
-    "r37": "r37: Mailer-Daemon — Delivery failure",
-    "r47": "r47: Riya (Voxwell) — Different role offered",
-}
-_EXAMPLE_IDS: tuple[str, ...] = ("r01", "r20", "r29", "r37", "r47")
 
 
 class HealthResponse(BaseModel):
@@ -129,25 +119,20 @@ class _InMemoryRateLimiter:
             self._daily_count += 1
 
 
-def _load_demo_examples(dataset_path: Path) -> list[ExampleItem]:
-    """Load the 5 curated demo examples without expected labels or notes."""
-    cases = {case.id: case for case in load_dataset(dataset_path)}
-    examples: list[ExampleItem] = []
-    for row_id in _EXAMPLE_IDS:
-        case = cases[row_id]
-        examples.append(
-            ExampleItem(
-                id=case.id,
-                title=_EXAMPLE_TITLES[row_id],
-                context=case.context,
-                sender=case.sender,
-                subject=case.subject,
-                headers=dict(case.headers),
-                body=case.body,
-                sent_date=case.sent_date,
-            )
+def _load_demo_examples(examples_path: Path | None = None) -> list[ExampleItem]:
+    """Load the curated demo examples from packaged data or an explicit JSON path."""
+    if examples_path is not None:
+        raw_text = examples_path.read_text(encoding="utf-8")
+    else:
+        raw_text = (
+            resources.files("replyclerk.data")
+            .joinpath("examples.json")
+            .read_text(encoding="utf-8")
         )
-    return examples
+    payload = json.loads(raw_text)
+    if not isinstance(payload, list):
+        raise ValueError("examples.json must contain a JSON array")
+    return [ExampleItem.model_validate(item) for item in payload]
 
 
 def _render_demo_html(settings: Settings) -> str:
@@ -672,11 +657,26 @@ def _render_demo_html(settings: Settings) -> str:
         secEl.style.display = count > 0 ? "block" : "none";
       }}
 
+      function markExamplesUnavailable() {{
+        if (exampleSelect.options.length > 0) {{
+          exampleSelect.options[0].textContent = "Examples are unavailable";
+        }}
+        exampleSelect.disabled = true;
+        classifyExampleBtn.disabled = true;
+      }}
+
       async function loadExamples() {{
         try {{
           const resp = await fetch("/examples");
-          if (!resp.ok) return;
+          if (!resp.ok) {{
+            markExamplesUnavailable();
+            return;
+          }}
           const items = await resp.json();
+          if (!Array.isArray(items) || items.length === 0) {{
+            markExamplesUnavailable();
+            return;
+          }}
           for (const item of items) {{
             examplesById[item.id] = item;
             const opt = document.createElement("option");
@@ -685,7 +685,7 @@ def _render_demo_html(settings: Settings) -> str:
             exampleSelect.appendChild(opt);
           }}
         }} catch (_err) {{
-          // Ignore example-loading failures so manual input still works.
+          markExamplesUnavailable();
         }}
       }}
 
@@ -871,7 +871,7 @@ def create_app(
     """
     resolved_settings = settings or load_settings()
     resolved_logger = logger or get_structured_logger("replyclerk.api")
-    dataset_path = Path(examples_path) if examples_path is not None else _DEFAULT_DATASET_PATH
+    resolved_examples_path = Path(examples_path) if examples_path is not None else None
 
     rate_limiter = _InMemoryRateLimiter(
         per_minute=resolved_settings.classify_per_minute,
@@ -909,7 +909,15 @@ def create_app(
 
     @fastapi_app.get("/examples", response_model=list[ExampleItem])
     def examples() -> list[ExampleItem]:
-        return _load_demo_examples(dataset_path)
+        try:
+            return _load_demo_examples(resolved_examples_path)
+        except (OSError, ValueError, ValidationError) as exc:
+            resolved_logger.log_event(
+                "examples_load_failed",
+                error=type(exc).__name__,
+                detail=str(exc),
+            )
+            return []
 
     @fastapi_app.post("/classify", response_model=SortResponse)
     def classify_endpoint(payload: ClassifyRequest, request: Request) -> SortResponse:

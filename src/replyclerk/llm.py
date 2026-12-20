@@ -283,7 +283,7 @@ class GeminiClient:
         self,
         settings: Settings,
         *,
-        cache_dir: Path | str = Path(".cache/llm"),
+        cache_dir: Path | str | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep_fn: Callable[[float], None] = time.sleep,
         sdk_client: Any | None = None,
@@ -294,7 +294,8 @@ class GeminiClient:
             raise ValueError("GEMINI_API_KEY is required to create GeminiClient")
 
         self._settings = settings
-        self._cache_dir = Path(cache_dir)
+        self._cache_dir = Path(cache_dir) if cache_dir is not None else Path(settings.llm_cache_dir)
+        self._cache_dir.mkdir(parents=True, exist_ok=True)
         self._clock = clock
         self._sleep = sleep_fn
         self._max_attempts = max_attempts

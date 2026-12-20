@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -203,7 +204,27 @@ def test_demo_page_contains_notice_and_no_innerhtml() -> None:
     assert "github.com/suyashpjadhav/replyclerk/tree/main/reports" in html_text
     assert "Try an example" in html_text
     assert "Classify example" in html_text
+    assert "Examples are unavailable" in html_text
     assert "label-interested" in html_text
+
+
+def test_examples_missing_data_returns_empty_list_and_logs_error(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = create_app(
+        Settings(),
+        FakeLLM(_sample_llm_output()),
+        examples_path=tmp_path / "missing.json",
+    )
+    client = TestClient(app)
+
+    with caplog.at_level(logging.INFO):
+        response = client.get("/examples")
+
+    assert response.status_code == 200
+    assert response.json() == []
+    combined_logs = "\n".join(record.getMessage() for record in caplog.records)
+    assert "examples_load_failed" in combined_logs
 
 
 def test_classify_logs_no_body_text(caplog: pytest.LogCaptureFixture) -> None:

@@ -37,3 +37,10 @@ jobs:
 
       - name: Run offline evaluation smoke test
         run: python -m replyclerk.eval --fake
+
+      - name: Verify non-editable install outside source tree
+        run: |
+          python -m venv /tmp/non_editable_venv
+          /tmp/non_editable_venv/bin/pip install .
+          cd /tmp
+          /tmp/non_editable_venv/bin/python -c "from fastapi.testclient import TestClient; from replyclerk.api import create_app; from replyclerk.config import Settings; from replyclerk.fakes import FakeLLM; from replyclerk.schemas import Label, LLMOutput; app = create_app(Settings(), FakeLLM(LLMOutput(intents=[Label.INTERESTED], language='en'))); resp = TestClient(app).get('/examples'); assert resp.status_code == 200 and len(resp.json()) == 5, resp.text"

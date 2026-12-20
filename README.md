@@ -4,7 +4,7 @@
 
 Sorts cold job-search replies by intent, extracts next steps and key details, and flags uncertain or risky cases for human review.
 
-**Live demo:** `LIVE_DEMO_URL`
+**Live demo:** https://replyclerk.onrender.com
 
 ## What it does
 

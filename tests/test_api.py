@@ -201,7 +201,13 @@ def test_demo_page_contains_notice_and_no_innerhtml() -> None:
     assert "Development set:" in html_text
     assert "50/50" in html_text
     assert "17/20 (85%)" in html_text
-    assert "github.com/suyashpjadhav/replyclerk/tree/main/reports" in html_text
+    assert 'href="https://github.com/suyashpjadhav/replyclerk/tree/main/reports"' in html_text
+    assert 'href="https://github.com/suyashpjadhav/replyclerk"' in html_text
+    assert 'id="result-card"' in html_text
+    assert 'style="display: none;"' in html_text
+    assert "Model's self-reported confidence: " in html_text
+    assert "Decided by a rule" in html_text
+    assert "Agreement across samples: " in html_text
     assert "Try an example" in html_text
     assert "Classify example" in html_text
     assert "Examples are unavailable" in html_text

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from replyclerk.config import Settings, load_settings
 from replyclerk.llm import PROMPT_VERSION, GeminiClient, LLMClient, LLMUnavailableError
@@ -442,7 +442,12 @@ def _render_demo_html(settings: Settings) -> str:
         <strong>Blind set:</strong> in progress
       </span>
       <span>
-        Full evaluation reports: github.com/suyashpjadhav/replyclerk/tree/main/reports
+        Full evaluation reports:
+        <a
+          href="https://github.com/suyashpjadhav/replyclerk/tree/main/reports"
+          target="_blank"
+          rel="noopener noreferrer"
+        >https://github.com/suyashpjadhav/replyclerk/tree/main/reports</a>
       </span>
     </div>
 
@@ -782,10 +787,19 @@ def _render_demo_html(settings: Settings) -> str:
           labelEl.className = "label-badge label-" + String(cls.primary_label);
           labelEl.textContent = cls.primary_label;
 
+          const confValue = Number(cls.confidence).toFixed(2);
+          let confText;
+          if (cls.confidence_source === "self_reported") {{
+            confText = "Model's self-reported confidence: " + confValue + " (not calibrated)";
+          }} else if (cls.confidence_source === "rule") {{
+            confText = "Decided by a rule";
+          }} else if (cls.confidence_source === "agreement") {{
+            confText = "Agreement across samples: " + confValue;
+          }} else {{
+            confText = "Confidence: " + confValue + " (" + cls.confidence_source + ")";
+          }}
           const intents = cls.intents || [];
-          const metaParts = [
-            "Confidence: " + String(cls.confidence) + " (" + cls.confidence_source + ")"
-          ];
+          const metaParts = [confText];
           if (intents.length > 1) {{
             metaParts.push("All intents: " + intents.join(", "));
           }}
@@ -836,6 +850,7 @@ def _render_demo_html(settings: Settings) -> str:
           renderDetails(cls.details);
           resultCard.style.display = "block";
         }} catch (_err) {{
+          resultCard.style.display = "none";
           showError("Network error while contacting the server.");
         }} finally {{
           classifyBtn.disabled = false;
@@ -911,7 +926,7 @@ def create_app(
     def examples() -> list[ExampleItem]:
         try:
             return _load_demo_examples(resolved_examples_path)
-        except (OSError, ValueError, ValidationError) as exc:
+        except (OSError, ValueError) as exc:
             resolved_logger.log_event(
                 "examples_load_failed",
                 error=type(exc).__name__,

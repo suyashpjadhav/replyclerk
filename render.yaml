@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: replyclerk
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: uvicorn replyclerk.api:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
+      - key: LLM_RPM
+        value: "5"
+      - key: SAMPLES
+        value: "1"
+      - key: REVIEW_THRESHOLD
+        value: "0.7"
+      - key: TARGET_ROLES
+        value: software engineer,sde,backend,ai,ml
+      - key: CLASSIFY_PER_MINUTE
+        value: "10"
+      - key: DEMO_DAILY_LIMIT
+        value: "200"
+      - key: PYTHON_VERSION
+        value: "3.12"

@@ -91,6 +91,7 @@ replyclerk/
   - Abuse protection (in-memory, single-instance only):
     - `CLASSIFY_PER_MINUTE` (default `10`): per-IP 60s sliding window on `POST /classify` -> 429 `"Too many requests. Please wait a minute."`.
     - `DEMO_DAILY_LIMIT` (default `200`): global UTC-day cap on `POST /classify` -> 429 `"The demo's daily limit has been reached. Please try again tomorrow."`.
+- Phase 7 (`.github/workflows/ci.yml`, `render.yaml`, `DEPLOY.md`, `README.md`): DONE except setting the live demo URL (`LIVE_DEMO_URL` placeholder in `README.md`).
 
 ## README notes
 

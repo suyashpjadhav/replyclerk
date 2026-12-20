@@ -31,6 +31,7 @@ from replyclerk.schemas import (
 )
 
 ALL_LABELS: tuple[Label, ...] = tuple(Label)
+DEFAULT_DATASET_PATH = Path("test_replies.jsonl")
 DATE_DETAIL_FIELDS: frozenset[str] = frozenset({"follow_up_date", "return_date"})
 LIST_DETAIL_FIELDS: frozenset[str] = frozenset({"proposed_times", "requested_items"})
 BOOL_DETAIL_FIELDS: frozenset[str] = frozenset({"permanent", "do_not_contact"})
@@ -179,6 +180,7 @@ class EvalReport(BaseModel):
     """Complete evaluation report data."""
 
     timestamp: str
+    dataset: str = DEFAULT_DATASET_PATH.name
     is_fake: bool
     is_partial: bool
     requested_ids: list[str] = Field(default_factory=list)
@@ -626,6 +628,7 @@ def build_eval_report(
     settings: Settings,
     *,
     duration_seconds: float,
+    dataset: str = DEFAULT_DATASET_PATH.name,
     is_fake: bool = False,
     is_partial: bool = False,
     requested_ids: Sequence[str] = (),
@@ -649,6 +652,7 @@ def build_eval_report(
 
     return EvalReport(
         timestamp=ts,
+        dataset=dataset,
         is_fake=is_fake,
         is_partial=is_partial,
         requested_ids=list(requested_ids),
@@ -710,6 +714,7 @@ def render_markdown_report(report: EvalReport) -> str:
     lines.append("| Field | Value |")
     lines.append("| --- | --- |")
     lines.append(f"| Date | {report.timestamp} |")
+    lines.append(f"| Dataset | `{report.dataset}` |")
     lines.append(f"| Model | `{report.model}` |")
     lines.append(f"| Fallback Model | `{report.fallback_model}` |")
     lines.append(f"| PROMPT_VERSION | `{report.prompt_version}` |")
@@ -907,13 +912,13 @@ def _append_history(history_path: Path, report: EvalReport) -> None:
     """Append one summary line for a full real run to reports/history.md."""
     header = (
         "# Evaluation History\n\n"
-        "| Date | PROMPT_VERSION | Model | SAMPLES | Strict Accuracy | Lenient Accuracy "
-        "| Interested Recall | Review Rate |\n"
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |\n"
+        "| Date | Dataset | PROMPT_VERSION | Model | SAMPLES | Strict Accuracy "
+        "| Lenient Accuracy | Interested Recall | Review Rate |\n"
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |\n"
     )
     row = (
-        f"| {report.timestamp} | `{report.prompt_version}` | `{report.model}` "
-        f"| {report.samples} | {_fmt_pct(report.strict_accuracy)} "
+        f"| {report.timestamp} | `{report.dataset}` | `{report.prompt_version}` "
+        f"| `{report.model}` | {report.samples} | {_fmt_pct(report.strict_accuracy)} "
         f"| {_fmt_pct(report.lenient_accuracy)} | {_fmt_pct(report.interested_recall)} "
         f"| {_fmt_pct(report.review.review_rate)} |\n"
     )
@@ -931,6 +936,8 @@ def write_reports(report: EvalReport, reports_dir: Path) -> tuple[Path, Path]:
         target_dir = reports_dir / "fake"
     elif report.is_partial:
         target_dir = reports_dir / "partial"
+    elif report.dataset != DEFAULT_DATASET_PATH.name:
+        target_dir = reports_dir / Path(report.dataset).stem
     else:
         target_dir = reports_dir
 
@@ -964,7 +971,7 @@ def _case_to_reply_input(case: EvalCase) -> ReplyInput:
 
 def run_eval(
     *,
-    dataset_path: Path = Path("test_replies.jsonl"),
+    dataset_path: Path = DEFAULT_DATASET_PATH,
     reports_dir: Path = Path("reports"),
     settings: Settings | None = None,
     client: LLMClient | None = None,
@@ -1027,6 +1034,7 @@ def run_eval(
         records,
         effective_settings,
         duration_seconds=duration,
+        dataset=dataset_path.name,
         is_fake=fake,
         is_partial=is_partial,
         requested_ids=requested_ids,
@@ -1039,6 +1047,12 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m replyclerk.eval",
         description="Run evaluation of replyclerk against test_replies.jsonl.",
+    )
+    parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=DEFAULT_DATASET_PATH,
+        help="Path to JSONL dataset file (default: test_replies.jsonl).",
     )
     parser.add_argument(
         "--fake",
@@ -1065,6 +1079,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     ids = [part.strip() for part in args.ids.split(",")] if args.ids else None
     run_eval(
+        dataset_path=args.dataset,
         fake=bool(args.fake),
         samples=args.samples,
         ids=ids,

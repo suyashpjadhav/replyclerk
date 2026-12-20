@@ -15,7 +15,7 @@ __pycache__/
 .ruff_cache/
 
 # Generated reports
-reports/*.json
+reports/**/*.json
 reports/fake/
 reports/partial/
 !reports/results.md

@@ -450,3 +450,62 @@ def test_partial_run_writes_to_reports_partial_and_preserves_real_reports(
     assert real_history.read_text(encoding="utf-8") == "KEEP HISTORY"
     assert (reports_dir / "partial" / "results.md").exists()
     assert (reports_dir / "partial" / "results.json").exists()
+
+
+def test_custom_dataset_writes_to_dataset_folder_and_preserves_default_results(
+    tmp_path: Path,
+) -> None:
+    dataset_path = tmp_path / "blind_replies.jsonl"
+    empty_headers: dict[str, str] = {}
+    empty_details: dict[str, Any] = {}
+    row: dict[str, Any] = {
+        "id": "b01",
+        "sent_date": "2026-12-22",
+        "sender_role": "founder",
+        "context": "Asked for a call",
+        "from": "neha@ledgerly.example",
+        "subject": "Re: Intern",
+        "headers": empty_headers,
+        "body": "Yes, let's talk Thursday afternoon.",
+        "expected_label": "interested",
+        "acceptable_labels": ["interested"],
+        "expected_details": empty_details,
+        "injection": False,
+        "difficulty": "easy",
+        "note": "Blind row 1",
+    }
+    dataset_path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+    default_results = reports_dir / "results.md"
+    default_results.write_text("KEEP DEFAULT RESULTS", encoding="utf-8")
+
+    from replyclerk.fakes import FakeLLM
+    from replyclerk.schemas import LLMOutput
+
+    report = run_eval(
+        dataset_path=dataset_path,
+        reports_dir=reports_dir,
+        settings=Settings(),
+        client=FakeLLM(
+            LLMOutput(
+                intents=[Label.INTERESTED],
+                language="en",
+                self_confidence=0.9,
+            )
+        ),
+        fake=False,
+    )
+
+    assert report.dataset == "blind_replies.jsonl"
+    assert default_results.read_text(encoding="utf-8") == "KEEP DEFAULT RESULTS"
+
+    dataset_md = reports_dir / "blind_replies" / "results.md"
+    dataset_json = reports_dir / "blind_replies" / "results.json"
+    history_md = reports_dir / "history.md"
+    assert dataset_md.exists()
+    assert dataset_json.exists()
+    assert history_md.exists()
+    assert "blind_replies.jsonl" in dataset_md.read_text(encoding="utf-8")
+    assert "blind_replies.jsonl" in history_md.read_text(encoding="utf-8")

@@ -76,10 +76,11 @@ replyclerk/
   - Flag order in `decide()` (adds to `Decision` without removing `action`): `confidence < REVIEW_THRESHOLD` (`"low confidence"`) -> `injection` (`"reply contains instructions aimed at an AI"`) -> `offered_role` mismatch against `TARGET_ROLES` (`"role mismatch"`, note `"Offered role: <offered_role>"`)
   - `TARGET_ROLES`: comma-separated role keywords in `config.py` / `.env.example` (empty skips the role check; matches when every word in a keyword is a case-insensitive prefix of some word in `offered_role`)
   - `pipeline.sort_reply(reply, client, settings) -> SortResponse`: runs `classify()` then `decide()`
-- Phase 5 (`eval.py`, `tests/test_eval.py`, `.gitignore` for `reports/fake/` and `reports/partial/`).
+- Phase 5 (`eval.py`, `tests/test_eval.py`, `.gitignore` for `reports/fake/`, `reports/partial/`, and `reports/**/*.json`).
   - Command: `python -m replyclerk.eval`
-  - Options: `--fake` (uses `FakeLLM`, writes only to `reports/fake/`, labeled `"FAKE RUN - numbers are not meaningful"`), `--samples N` (overrides `SAMPLES`), `--ids r01,r30` (runs only selected IDs, writes to `reports/partial/`).
-  - Output files: full real runs write `reports/results.md` (committed), `reports/results.json` (gitignored, includes per-row `records` without bodies), and append one summary row to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.
+  - Options: `--dataset PATH` (defaults to `test_replies.jsonl`; non-default datasets write to `reports/<dataset-name>/results.md` and `results.json` without touching `reports/results.md`), `--fake` (uses `FakeLLM`, writes only to `reports/fake/`, labeled `"FAKE RUN - numbers are not meaningful"`), `--samples N` (overrides `SAMPLES`), `--ids r01,r30` (runs only selected IDs, writes to `reports/partial/`).
+  - Output files: full real runs write `reports/results.md` (or `reports/<dataset-name>/results.md`, committed), `results.json` (gitignored, includes per-row `records` without bodies), and append one summary row (including the dataset file name) to `reports/history.md` (committed). Fake and partial runs write only to `reports/fake/` or `reports/partial/` and never touch `reports/results.md` or `reports/history.md`.
+  - Evaluation sets: the blind set lives in `blind_replies.jsonl`, is labelled and committed before it is ever run, and is run once per prompt version. `challenge_replies.jsonl` is an author-written challenge set aimed at gaps in the guide, reported separately.
 
 ## README notes
 

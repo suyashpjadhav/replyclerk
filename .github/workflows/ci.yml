@@ -13,10 +13,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -40,7 +40,8 @@ jobs:
 
       - name: Verify non-editable install outside source tree
         run: |
+          repo_dir="$(pwd)"
           python -m venv /tmp/non_editable_venv
           /tmp/non_editable_venv/bin/pip install .
           cd /tmp
-          /tmp/non_editable_venv/bin/python -c "from fastapi.testclient import TestClient; from replyclerk.api import create_app; from replyclerk.config import Settings; from replyclerk.fakes import FakeLLM; from replyclerk.schemas import Label, LLMOutput; app = create_app(Settings(), FakeLLM(LLMOutput(intents=[Label.INTERESTED], language='en'))); resp = TestClient(app).get('/examples'); assert resp.status_code == 200 and len(resp.json()) == 5, resp.text"
+          /tmp/non_editable_venv/bin/python "$repo_dir/scripts/check_installed.py"

@@ -5,11 +5,30 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from replyclerk.llm import CLASSIFICATION_SYSTEM_INSTRUCTION
-from replyclerk.schemas import LLMOutput
+from replyclerk.schemas import ExtractedDetails, Label, LLMOutput
+
+
+def default_output() -> LLMOutput:
+    """Return a complete, valid default LLMOutput for offline checks and smoke tests."""
+    return LLMOutput(
+        intents=[Label.INTERESTED],
+        language="en",
+        details=ExtractedDetails(),
+        injection=False,
+        asks_for_payment_or_credentials=False,
+        dropped_fields=[],
+        reason="Default fake output",
+        self_confidence=0.95,
+    )
 
 
 class FakeLLM:
     """Deterministic fake LLM that returns canned LLMOutput objects and records prompts."""
+
+    @classmethod
+    def default(cls) -> FakeLLM:
+        """Create a FakeLLM instance configured with default_output()."""
+        return cls(default_output())
 
     def __init__(self, responses: LLMOutput | Sequence[LLMOutput]) -> None:
         if isinstance(responses, LLMOutput):
